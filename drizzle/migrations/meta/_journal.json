@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794578451219,
+      "tag": "0000_era_of_giants_profiles",
+      "breakpoints": true
+    }
+  ]
+}
