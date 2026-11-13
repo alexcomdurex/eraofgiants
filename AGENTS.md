@@ -40,3 +40,5 @@ use the editor.
 - Accounts are username + password: the username maps to a synthetic email (`src/lib/account.ts`) and email auto-confirm is on, so password recovery by email is not possible.
 - Multiplayer is client-authoritative broadcast + presence on one realtime channel at 5 Hz; bots are simulated locally per client (not synced).
 - Dev-only debug hook: `window.__eog` exposes the live runtime (teleport via `player.x/z`, set `vitals.growth`, push `actions`).
+- All sound is synthesized with Web Audio in `src/game/audio/` (no audio files): calls come from per-species voice numbers (`voices.ts`), ambience from the biome mix in `src/game/sim/soundscape.ts`; how wild dinosaurs react to calls lives in `reactToCall` (`sim/bots.ts`) and is unit-tested.
+- Player calls are broadcast as a `call` event on the world channel; each client plays them positioned and applies `reactToCall` to its own local bots.

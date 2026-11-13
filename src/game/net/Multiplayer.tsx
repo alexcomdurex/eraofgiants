@@ -10,6 +10,10 @@ import { DinoModel, newMotion, type Motion } from "../scene/DinoModel";
 import { rt, type RemoteState } from "../runtime";
 import { bodyLength } from "../sim/growth";
 import { damage } from "../sim/survival";
+import { audio } from "../audio/engine";
+import { reactToCall } from "../sim/bots";
+import { CALL_NAMES, isCallKind, type CallKind } from "../sim/calls";
+import { CallBubble } from "../ui/CallBubble";
 import { useHud } from "../store";
 
 export const WORLD_CHANNEL = "eog:world-1";
@@ -54,6 +58,19 @@ export function Multiplayer() {
         rr.player.sleeping = false;
         useHud.getState().push(`${h.name} te atacou!`);
       })
+      .on("broadcast", { event: "call" }, ({ payload }) => {
+        const c = payload as { from: string; kind: unknown };
+        if (!isCallKind(c.kind) || c.from === playerId) return;
+        const s = r.remotes.get(c.from);
+        const sp = s && DINO_BY_ID[s.sp];
+        if (!s || !sp) return;
+        const len = bodyLength(sp, s.g);
+        const d = Math.hypot(s.x - r.player.x, s.z - r.player.z);
+        r.remoteCalls.set(c.from, { kind: c.kind, at: performance.now() });
+        audio.playCall(c.kind, sp, len, { x: s.x, y: s.y + len * 0.3, z: s.z }, d);
+        reactToCall(r.bots, { kind: c.kind, x: s.x, z: s.z, len, speciesId: sp.id, diet: sp.diet });
+        if (d < 120) useHud.getState().push(`${s.name} rugiu: ${CALL_NAMES[c.kind]}`);
+      })
       .on("presence", { event: "sync" }, () => {
         const ids = Object.keys(channel.presenceState());
         rosterIds.current = new Set(ids.filter((id) => id !== playerId));
@@ -69,8 +86,12 @@ export function Multiplayer() {
     r.sendHit = (target, dmg) => {
       channel.send({ type: "broadcast", event: "hit", payload: { from: playerId, name, target, dmg } });
     };
+    r.sendCall = (kind) => {
+      channel.send({ type: "broadcast", event: "call", payload: { from: playerId, kind } });
+    };
     return () => {
       r.sendHit = null;
+      r.sendCall = null;
       channelRef.current = null;
       supabase.removeChannel(channel);
     };
@@ -113,6 +134,8 @@ function RemoteDino({ id, sp }: { id: string; sp: string }) {
   const motion: Motion = useMemo(() => newMotion(1), []);
   const prev = useRef<{ x: number; z: number } | null>(null);
   const [label, setLabel] = useState("");
+  const [call, setCall] = useState<{ kind: CallKind; at: number } | null>(null);
+  const seenCall = useRef(0);
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     const g = ref.current;
@@ -135,6 +158,13 @@ function RemoteDino({ id, sp }: { id: string; sp: string }) {
     motion.speed += (v - motion.speed) * 0.2;
     motion.sleeping = s.m === 3;
     motion.dead = s.m === 4;
+    motion.roar = Math.max(0, motion.roar - dt / 1.3);
+    const c = rt().remoteCalls.get(id);
+    if (c && c.at !== seenCall.current) {
+      seenCall.current = c.at;
+      motion.roar = 1;
+      setCall(c);
+    }
     const want = `${s.name} · ${spec.name}`;
     if (want !== label) setLabel(want);
   });
@@ -145,6 +175,7 @@ function RemoteDino({ id, sp }: { id: string; sp: string }) {
       <Html position={[0, 1 + spec.length * 0.45, 0]} center distanceFactor={30} zIndexRange={[10, 0]}>
         <div className="player-tag">{label}</div>
       </Html>
+      {call && <CallBubble key={call.at} kind={call.kind} y={1.9 + spec.length * 0.45} onDone={() => setCall(null)} />}
     </group>
   );
 }

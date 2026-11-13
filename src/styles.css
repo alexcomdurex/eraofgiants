@@ -251,6 +251,20 @@
   .action-btn--attack[data-ready="true"] { border-color: var(--carnivore); color: var(--foreground); box-shadow: 0 0 20px color-mix(in oklch, var(--carnivore) 60%, transparent); }
   .action-btn--sprint[data-ready="true"] { border-color: var(--energy); color: var(--energy); }
 
+  .call-row { position: absolute; right: 0.9rem; bottom: 16.85rem; display: flex; flex-direction: column; gap: 0.4rem; }
+  @media (max-height: 680px) { .call-row { flex-direction: row; } }
+  .call-btn { --call: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.05rem; width: 3.2rem; height: 3.2rem; border-radius: 999px; background: var(--glass-strong); border: 2px solid color-mix(in oklch, var(--call) 70%, transparent); color: var(--call); font-size: 0.56rem; font-weight: 800; cursor: pointer; touch-action: none; transition: transform 0.08s, opacity 0.2s; }
+  .call-btn svg { width: 1.05rem; height: 1.05rem; }
+  .call-btn:active { transform: scale(0.9); }
+  .call-btn[data-ready="false"] { opacity: 0.45; }
+  .call-btn--friendly, .call-bubble--friendly { --call: var(--herbivore); }
+  .call-btn--threat, .call-bubble--threat { --call: var(--carnivore); }
+  .call-btn--neutral, .call-bubble--neutral { --call: var(--thirst); }
+  .call-btn--alert, .call-bubble--alert { --call: var(--energy); }
+  @media (max-height: 560px) { .call-row { bottom: 2.75rem; right: 11rem; flex-direction: column; } }
+  .call-bubble { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--glass-strong); border: 2px solid var(--call); color: var(--call); font-size: 0.8rem; font-weight: 800; white-space: nowrap; pointer-events: none; animation: rise 0.25s ease-out both; }
+  .call-bubble svg { width: 0.95rem; height: 0.95rem; }
+
   .death-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; background: radial-gradient(circle, oklch(0.2 0.06 25 / 70%), oklch(0.08 0.02 30 / 92%)); text-align: center; padding: 1.5rem; animation: rise 0.5s ease-out both; }
   .death-title { font-size: clamp(3rem, 12vw, 5.5rem); font-weight: 800; color: var(--health); }
   .death-reason { font-size: 1.15rem; font-weight: 600; }

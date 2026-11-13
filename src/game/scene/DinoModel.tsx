@@ -9,12 +9,18 @@ export type Motion = {
   speed: number; // m/s
   sleeping: boolean;
   attack: number; // 1 → 0
+  roar: number; // 1 → 0 while calling
   dead: boolean;
   swimming: boolean;
 };
 
 export function newMotion(length: number): Motion {
-  return { length, speed: 0, sleeping: false, attack: 0, dead: false, swimming: false };
+  return { length, speed: 0, sleeping: false, attack: 0, roar: 0, dead: false, swimming: false };
+}
+
+/** Head up + mouth open while a call plays (roar goes 1 → 0). */
+function roarPose(roar: number) {
+  return roar > 0 ? Math.min(1, (1 - roar) * 8, roar * 4) : 0;
 }
 
 export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) {
@@ -62,12 +68,13 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
     });
     if (head.current) {
       const atk = motion.attack > 0 ? Math.sin(motion.attack * Math.PI) : 0;
-      head.current.rotation.x = atk * 0.45 + ps.sleep * 0.5 + Math.sin(phase.current * 2) * 0.03 * amp;
+      const ro = roarPose(motion.roar);
+      head.current.rotation.x = atk * 0.45 - ro * 0.4 + ps.sleep * 0.5 + Math.sin(phase.current * 2) * 0.03 * amp + ro * Math.sin(t * 40) * 0.015;
       head.current.rotation.y = Math.sin(t * 0.4 + phase.current) * 0.08 * (1 - amp);
     }
     if (jaw.current) {
       const atk = motion.attack > 0 ? Math.sin(motion.attack * Math.PI) : 0;
-      jaw.current.rotation.x = 0.04 + atk * 0.6 + (ps.dead > 0.5 ? 0.3 : 0);
+      jaw.current.rotation.x = 0.04 + atk * 0.6 + roarPose(motion.roar) * 0.75 + (ps.dead > 0.5 ? 0.3 : 0);
     }
   });
 

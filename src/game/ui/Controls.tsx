@@ -1,6 +1,8 @@
 import { useRef, useState, type PointerEvent as RPE } from "react";
 import { Beef, Droplets, Footprints, Moon, Swords } from "lucide-react";
 import { rt, type Action } from "../runtime";
+import { CALL_KINDS, CALL_NAMES } from "../sim/calls";
+import { CALL_ICONS } from "./callIcons";
 import { useHud } from "../store";
 
 const RADIUS = 52;
@@ -85,6 +87,29 @@ export function ActionButtons() {
       <button className="action-btn" data-ready={sleeping} onPointerDown={(e) => { e.preventDefault(); press("sleep"); }} aria-label="Dormir">
         <Moon /> <span>{sleeping ? "Acordar" : "Dormir"}</span>
       </button>
+    </div>
+  );
+}
+
+/** Rugidos: Amizade, Ameaça, Neutro, Alerta (keys 1–4). */
+export function CallButtons() {
+  const ready = useHud((s) => s.callReady);
+  return (
+    <div className="call-row touch-none" role="group" aria-label="Rugidos">
+      {CALL_KINDS.map((k) => {
+        const Icon = CALL_ICONS[k];
+        return (
+          <button
+            key={k}
+            className={`call-btn call-btn--${k}`}
+            data-ready={ready}
+            onPointerDown={(e) => { e.preventDefault(); press(`call:${k}`); }}
+            aria-label={`Rugido de ${CALL_NAMES[k]}`}
+          >
+            <Icon /> <span>{CALL_NAMES[k]}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

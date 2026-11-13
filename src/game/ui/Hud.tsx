@@ -1,5 +1,6 @@
-import { Coins, Heart, Drumstick, Droplet, Zap, Users, LogOut, Sprout } from "lucide-react";
-import type { ReactNode } from "react";
+import { Coins, Heart, Drumstick, Droplet, Zap, Users, LogOut, Sprout, Volume2, VolumeX } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { audio } from "../audio/engine";
 import { stageName } from "../sim/growth";
 import { useHud } from "../store";
 
@@ -34,6 +35,7 @@ export function Hud({ dinoName, onExit }: { dinoName: string; onExit: () => void
       <div className="hud-top-right">
         <div className="hud-chip"><Coins className="size-4" /> {h.coins}</div>
         <div className="hud-chip"><Users className="size-4" /> {h.players}</div>
+        <SoundToggle />
         <button className="hud-chip hud-chip--button" onClick={onExit} aria-label="Voltar ao menu">
           <LogOut className="size-4" /> Menu
         </button>
@@ -44,5 +46,19 @@ export function Hud({ dinoName, onExit }: { dinoName: string; onExit: () => void
         ))}
       </div>
     </>
+  );
+}
+
+function SoundToggle() {
+  const [muted, setMuted] = useState(audio.muted);
+  return (
+    <button
+      className="hud-chip hud-chip--button"
+      onClick={() => { audio.setMuted(!muted); setMuted(!muted); }}
+      aria-label={muted ? "Ativar som" : "Desativar som"}
+      aria-pressed={!muted}
+    >
+      {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />} Som
+    </button>
   );
 }

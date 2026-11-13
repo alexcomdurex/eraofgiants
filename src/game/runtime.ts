@@ -2,10 +2,11 @@
 // Lives outside React on purpose: nothing here triggers re-renders.
 import type { DinoSpec } from "./data/dinos";
 import type { Bot } from "./sim/bots";
+import type { CallKind } from "./sim/calls";
 import type { Vitals } from "./sim/survival";
 import type { Prop, PropGrid } from "./sim/world";
 
-export type Action = "eat" | "drink" | "attack" | "sleep";
+export type Action = "eat" | "drink" | "attack" | "sleep" | `call:${CallKind}`;
 
 export type RemoteState = {
   id: string; name: string; sp: string; g: number;
@@ -18,7 +19,7 @@ export type Runtime = {
   username: string;
   player: {
     x: number; y: number; z: number; heading: number; speed: number;
-    swimming: boolean; sleeping: boolean; attackAnim: number; alive: boolean; sprinting: boolean;
+    swimming: boolean; sleeping: boolean; attackAnim: number; roarAnim: number; alive: boolean; sprinting: boolean;
   };
   vitals: Vitals;
   input: { jx: number; jy: number; keys: Set<string>; sprintHeld: boolean; camYaw: number; camPitch: number; camZoom: number };
@@ -31,6 +32,10 @@ export type Runtime = {
   hurt: number;
   actionCd: number;
   sendHit: ((target: string, dmg: number) => void) | null;
+  sendCall: ((kind: CallKind) => void) | null;
+  callCd: number;
+  /** latest call heard from each remote player (performance.now() ms) */
+  remoteCalls: Map<string, { kind: CallKind; at: number }>;
 };
 
 let current: Runtime | null = null;

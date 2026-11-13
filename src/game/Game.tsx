@@ -2,6 +2,7 @@ import { Canvas } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { DinoSpec } from "./data/dinos";
+import { audio } from "./audio/engine";
 import { Multiplayer } from "./net/Multiplayer";
 import { setRuntime, rt, type Action, type Runtime } from "./runtime";
 import { Bots, PlayerAvatar } from "./scene/Actors";
@@ -13,7 +14,7 @@ import { maxHealth } from "./sim/growth";
 import { freshVitals } from "./sim/survival";
 import { PropGrid, generateProps, heightAt, spawnPoint } from "./sim/world";
 import { useHud } from "./store";
-import { ActionButtons, Joystick } from "./ui/Controls";
+import { ActionButtons, CallButtons, Joystick } from "./ui/Controls";
 import { Hud } from "./ui/Hud";
 
 let worldCache: { props: ReturnType<typeof generateProps>; grid: PropGrid } | null = null;
@@ -25,7 +26,10 @@ function world() {
   return worldCache;
 }
 
-const KEY_ACTIONS: Record<string, Action> = { KeyE: "eat", KeyQ: "drink", Space: "attack", KeyF: "attack", KeyX: "sleep" };
+const KEY_ACTIONS: Record<string, Action> = {
+  KeyE: "eat", KeyQ: "drink", Space: "attack", KeyF: "attack", KeyX: "sleep",
+  Digit1: "call:friendly", Digit2: "call:threat", Digit3: "call:neutral", Digit4: "call:alert",
+};
 
 export function Game({
   spec, username, growth, coins, onExit, onCoins, onDeath,
@@ -38,15 +42,16 @@ export function Game({
     const sp = spawnPoint(Math.floor(Math.random() * 1e9), spec.diet, aquatic(spec));
     const r: Runtime = {
       spec, username,
-      player: { x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, heading: 0, speed: 0, swimming: false, sleeping: false, attackAnim: 0, alive: true, sprinting: false },
+      player: { x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, heading: 0, speed: 0, swimming: false, sleeping: false, attackAnim: 0, roarAnim: 0, alive: true, sprinting: false },
       vitals: freshVitals(maxHealth(spec, growth), growth),
       input: { jx: 0, jy: 0, keys: new Set(), sprintHeld: false, camYaw: 0, camPitch: 0.35, camZoom: 1 },
       actions: [], bots: createBots(Math.floor(Math.random() * 1e6)),
       props: w.props, grid: w.grid, bushes: [], remotes: new Map(), hurt: 0, actionCd: 0, sendHit: null,
+      sendCall: null, callCd: 0, remoteCalls: new Map(),
     };
     setRuntime(r);
     if (import.meta.env.DEV) (window as unknown as { __eog: Runtime }).__eog = r; // dev-only debug hook
-    useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false });
+    useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false, myCall: null, callReady: true });
     return r;
     // a fresh life per mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,6 +81,20 @@ export function Game({
       window.removeEventListener("blur", blur);
     };
   }, [runtime]);
+
+  // sound: ambience for this life; browsers need a tap/key before audio can play
+  useEffect(() => {
+    audio.unlock();
+    audio.startAmbience();
+    const unlock = () => audio.unlock();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      audio.stopAmbience();
+    };
+  }, []);
 
   // hurt flash without re-rendering
   useEffect(() => {
@@ -156,7 +175,8 @@ export function Game({
         <>
           <Joystick />
           <ActionButtons />
-          <div className="key-hints">WASD mover · Shift correr · Espaço atacar · E comer · Q beber · X dormir · arraste para girar a câmera</div>
+          <CallButtons />
+          <div className="key-hints">WASD mover · Shift correr · Espaço atacar · E comer · Q beber · X dormir · 1–4 rugidos · arraste para girar a câmera</div>
         </>
       )}
       {dead && (

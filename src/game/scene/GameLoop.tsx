@@ -4,7 +4,11 @@ import { useRef } from "react";
 import * as THREE from "three";
 import { rt } from "../runtime";
 import { useHud } from "../store";
-import { aquatic, hitBot, stepBots } from "../sim/bots";
+import { audio } from "../audio/engine";
+import { callDuration } from "../audio/voices";
+import { aquatic, hitBot, reactToCall, stepBots } from "../sim/bots";
+import { CALL_COOLDOWN, type CallKind } from "../sim/calls";
+import { soundscape } from "../sim/soundscape";
 import { attackDamage, bodyLength, maxHealth, stageName } from "../sim/growth";
 import { canSprint, damage, drink, eat, stepVitals } from "../sim/survival";
 import { BIOME_NAMES, COLLIDE_R, WORLD_HALF, biomeAt, heightAt } from "../sim/world";
@@ -19,6 +23,7 @@ const near: import("../sim/world").Prop[] = [];
 export function GameLoop() {
   const camera = useThree((s) => s.camera);
   const hudAcc = useRef(0);
+  const ambAcc = useRef(0);
   const frames = useRef(0);
   const lookAt = useRef(new THREE.Vector3());
 
@@ -91,8 +96,21 @@ export function GameLoop() {
 
     // ---------- actions ----------
     r.actionCd -= dt;
+    r.callCd -= dt;
     while (r.actions.length && p.alive) {
       const a = r.actions.shift()!;
+      if (a.startsWith("call:")) {
+        if (r.callCd > 0) continue;
+        const kind = a.slice(5) as CallKind;
+        r.callCd = CALL_COOLDOWN;
+        if (p.sleeping) p.sleeping = false;
+        p.roarAnim = 1;
+        audio.playCall(kind, spec, len, null);
+        reactToCall(r.bots, { kind, x: p.x, z: p.z, len, speciesId: spec.id, diet: spec.diet });
+        r.sendCall?.(kind);
+        hud.set({ myCall: { kind, id: Date.now() } });
+        continue;
+      }
       if (a === "sleep") {
         if (!p.swimming) {
           p.sleeping = !p.sleeping;
@@ -174,6 +192,7 @@ export function GameLoop() {
     const ty = Math.max(ground, -floatDepth);
     p.y += (ty - p.y) * Math.min(1, dt * 10);
     p.attackAnim = Math.max(0, p.attackAnim - dt * 2.2);
+    p.roarAnim = Math.max(0, p.roarAnim - dt / 1.3);
 
     // ---------- survival ----------
     if (p.alive) {
@@ -203,6 +222,11 @@ export function GameLoop() {
         if (p.sleeping) { p.sleeping = false; hud.push("Você foi acordado por um ataque!"); }
         if (Math.random() < 0.25) hud.push(`Um ${bot.spec.name} está te atacando!`);
       },
+      call: (bot, kind) => {
+        bot.roarAnim = Math.min(1, callDuration(kind) / 1.3 + 0.2);
+        const bl = bodyLength(bot.spec, bot.growth);
+        audio.playCall(kind, bot.spec, bl, { x: bot.x, y: bot.y + bl * 0.3, z: bot.z }, Math.hypot(bot.x - p.x, bot.z - p.z));
+      },
     });
     r.hurt = Math.max(0, r.hurt - dt * 2);
 
@@ -223,6 +247,14 @@ export function GameLoop() {
     lookAt.current.lerp(look, frames.current < 2 ? 1 : 1 - Math.exp(-10 * dt));
     camera.lookAt(lookAt.current);
 
+    // ---------- audio ----------
+    audio.setListener(p.x, headY, p.z, yaw);
+    ambAcc.current += dt;
+    if (ambAcc.current > 0.5) {
+      audio.updateAmbience(soundscape(p.x, p.z, p.swimming), p.sleeping, ambAcc.current);
+      ambAcc.current = 0;
+    }
+
     // ---------- HUD (throttled) ----------
     hudAcc.current += dt;
     if (hudAcc.current > 0.15) {
@@ -233,7 +265,7 @@ export function GameLoop() {
       const canEat = spec.diet === "herbivore" ? nearestBush() < reach + 1 : (() => { const c = nearestCarcass(); return !!c.bot && c.d < reach; })();
       hud.set({
         health: v.health, maxHealth: v.maxHealth, hunger: v.hunger, thirst: v.thirst, energy: v.energy, growth: v.growth,
-        biome: BIOME_NAMES[biomeAt(p.x, p.z)], canAttack, canEat, canDrink: waterNear(), sleeping: p.sleeping,
+        biome: BIOME_NAMES[biomeAt(p.x, p.z)], callReady: r.callCd <= 0, canAttack, canEat, canDrink: waterNear(), sleeping: p.sleeping,
         eatLabel: spec.diet === "herbivore" ? "Comer" : "Comer carne",
       });
     }

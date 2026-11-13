@@ -5,6 +5,14 @@ import { rt } from "../runtime";
 import type { Bot } from "../sim/bots";
 import { bodyLength } from "../sim/growth";
 import { DinoModel, newMotion } from "./DinoModel";
+import { CallBubble } from "../ui/CallBubble";
+import { useHud } from "../store";
+
+function MyCallBubble({ height }: { height: number }) {
+  const call = useHud((s) => s.myCall);
+  if (!call) return null;
+  return <CallBubble key={call.id} kind={call.kind} y={height} onDone={() => useHud.getState().set({ myCall: null })} />;
+}
 
 export function PlayerAvatar() {
   const r = rt();
@@ -20,12 +28,14 @@ export function PlayerAvatar() {
     motion.speed = p.speed;
     motion.sleeping = p.sleeping;
     motion.attack = p.attackAnim;
+    motion.roar = p.roarAnim;
     motion.dead = !p.alive;
     motion.swimming = p.swimming;
   });
   return (
     <group ref={ref}>
       <DinoModel spec={r.spec} motion={motion} />
+      <MyCallBubble height={1 + r.spec.length * 0.45} />
     </group>
   );
 }
@@ -45,6 +55,7 @@ function BotView({ bot }: { bot: Bot }) {
     motion.length = bodyLength(bot.spec, bot.growth);
     motion.speed = bot.speed;
     motion.attack = bot.attackAnim;
+    motion.roar = bot.roarAnim;
     motion.dead = bot.mode === "dead";
     motion.swimming = bot.swimming;
     motion.sleeping = false;

@@ -1,5 +1,6 @@
 // Bot AI — plain TS.
 import { DINOS, type DinoSpec } from "../data/dinos";
+import { callRadius, type CallKind } from "./calls";
 import { attackDamage, bodyLength, maxHealth } from "./growth";
 import { WORLD_HALF, heightAt, rng, spawnPoint } from "./world";
 
@@ -21,6 +22,13 @@ export type Bot = {
   meat: number;
   deadTime: number;
   swimming: boolean;
+  calm: number; // > 0: trusts the player (won't hunt / won't run)
+  scared: number; // > 0: runs from (fx, fz)
+  fx: number; fz: number;
+  callCd: number;
+  roarAnim: number; // 1 → 0 while calling
+  pendingCall: CallKind | null;
+  callDelay: number;
 };
 
 export type Target = {
@@ -46,6 +54,7 @@ function spawn(b: Bot, seed: number) {
   b.mode = "wander";
   b.tx = b.x; b.tz = b.z; b.timer = 0;
   b.provoked = 0; b.attackCd = 0; b.attackAnim = 0; b.deadTime = 0; b.meat = 0; b.speed = 0;
+  b.calm = 0; b.scared = 0; b.fx = 0; b.fz = 0; b.callCd = 0; b.roarAnim = 0; b.pendingCall = null; b.callDelay = 0;
 }
 
 export function createBots(seed = 99): Bot[] {
@@ -67,7 +76,14 @@ function canStand(spec: DinoSpec, len: number, x: number, z: number) {
   return h > -len * 0.12;
 }
 
-export type BotEvents = { hitPlayer: (dmg: number, bot: Bot) => void };
+export type BotEvents = { hitPlayer: (dmg: number, bot: Bot) => void; call?: (bot: Bot, kind: CallKind) => void };
+
+function emitCall(b: Bot, kind: CallKind, ev: BotEvents, force = false) {
+  if (!force && b.callCd > 0) return;
+  b.callCd = 5 + rand() * 3;
+  b.roarAnim = 1;
+  ev.call?.(b, kind);
+}
 
 export function stepBots(bots: Bot[], dt: number, player: Target, ev: BotEvents) {
   for (const b of bots) {
@@ -75,6 +91,10 @@ export function stepBots(bots: Bot[], dt: number, player: Target, ev: BotEvents)
     b.attackCd -= dt;
     b.provoked -= dt;
     b.attackAnim = Math.max(0, b.attackAnim - dt * 2.5);
+    b.roarAnim = Math.max(0, b.roarAnim - dt * 0.8);
+    b.callCd -= dt;
+    b.calm -= dt;
+    b.scared -= dt;
 
     if (b.mode === "dead") {
       b.speed = 0;
@@ -87,21 +107,37 @@ export function stepBots(bots: Bot[], dt: number, player: Target, ev: BotEvents)
     const d = Math.hypot(dx, dz);
     const reach = len * 0.45 + player.len * 0.4 + 1;
 
+    if (b.pendingCall) {
+      b.callDelay -= dt;
+      if (b.callDelay <= 0) { emitCall(b, b.pendingCall, ev, true); b.pendingCall = null; }
+    }
+
     // decide mode
-    if (player.alive) {
+    const prevMode = b.mode;
+    if (b.scared > 0) b.mode = "flee";
+    else if (b.scared + dt > 0 && b.mode === "flee") b.mode = "wander"; // fright just wore off
+    if (b.scared > 0) {
+      // keeps running from the call
+    } else if (player.alive) {
       if (b.spec.diet === "carnivore") {
         const brave = len >= player.len * 0.6 || b.provoked > 0;
         if (b.mode === "chase" && d > 90) b.mode = "wander";
-        else if (brave && d < 35 + len * 1.5) b.mode = "chase";
+        else if (brave && b.calm <= 0 && d < 35 + len * 1.5) b.mode = "chase";
+        else if (b.mode === "chase" && b.calm > 0) b.mode = "wander";
         else if (!brave && player.diet === "carnivore" && d < 25) b.mode = "flee";
         else if (b.mode === "flee" && d > 60) b.mode = "wander";
       } else {
         const defend = DEFENSIVE.has(b.spec.id) && b.provoked > 0 && len >= player.len * 0.5;
         if (defend) b.mode = "chase";
-        else if ((player.diet === "carnivore" || b.provoked > 0) && d < 28 + len) b.mode = "flee";
+        else if (((player.diet === "carnivore" && b.calm <= 0) || b.provoked > 0) && d < 28 + len) b.mode = "flee";
         else if (b.mode !== "wander" && d > 70) b.mode = "wander";
       }
     } else if (b.mode !== "wander") b.mode = "wander";
+
+    if (b.mode !== prevMode && d < 160) {
+      if (b.mode === "chase") emitCall(b, "threat", ev);
+      else if (b.mode === "flee") emitCall(b, "alert", ev);
+    } else if (b.mode === "wander" && rand() < dt / 50) emitCall(b, "neutral", ev);
 
     let target = b.heading;
     let spd = 0;
@@ -117,7 +153,7 @@ export function stepBots(bots: Bot[], dt: number, player: Target, ev: BotEvents)
         ev.hitPlayer(attackDamage(b.spec, b.growth) * 0.6, b);
       }
     } else if (b.mode === "flee") {
-      target = Math.atan2(-dx, -dz);
+      target = b.scared > 0 ? Math.atan2(b.x - b.fx, b.z - b.fz) : Math.atan2(-dx, -dz);
       spd = run;
     } else {
       b.timer -= dt;
@@ -161,6 +197,8 @@ export function hitBot(b: Bot, dmg: number) {
   if (b.mode === "dead") return false;
   b.hp -= dmg;
   b.provoked = 12;
+  b.calm = 0;
+  b.scared = 0;
   if (b.hp <= 0) {
     b.hp = 0;
     b.mode = "dead";
@@ -169,4 +207,66 @@ export function hitBot(b: Bot, dmg: number) {
     return true;
   }
   return false;
+}
+
+export type Call = { kind: CallKind; x: number; z: number; len: number; speciesId: string; diet: "herbivore" | "carnivore" };
+
+/**
+ * Wild dinosaurs react to a call heard nearby:
+ * - Ameaça: smaller animals run away; equal or bigger ones accept the challenge.
+ * - Alerta: herbivores nearby run from the caller's area.
+ * - Amizade: same species (or any herbivore, from a herbivore) trusts the caller for a while.
+ * - Neutro: same species answer.
+ * Some of them answer with their own call. Returns how many bots reacted.
+ */
+export function reactToCall(bots: Bot[], c: Call) {
+  const R = callRadius(c.len);
+  let reacted = 0;
+  let replies = 0;
+  const reply = (b: Bot, k: CallKind) => {
+    if (replies >= 3 || b.pendingCall) return;
+    b.pendingCall = k;
+    b.callDelay = 0.6 + rand() * 1.2;
+    replies++;
+  };
+  for (const b of bots) {
+    if (b.mode === "dead") continue;
+    const d = Math.hypot(b.x - c.x, b.z - c.z);
+    if (d > R || d < 0.01) continue;
+    const blen = bodyLength(b.spec, b.growth);
+    const same = b.spec.id === c.speciesId;
+    const herb = b.spec.diet === "herbivore";
+    switch (c.kind) {
+      case "threat":
+        reacted++;
+        b.calm = 0;
+        if (blen < c.len * 0.8) {
+          b.scared = 8 + rand() * 4; b.fx = c.x; b.fz = c.z;
+          if (herb) reply(b, "alert");
+        } else {
+          b.provoked = Math.max(b.provoked, 8);
+          reply(b, "threat");
+        }
+        break;
+      case "alert":
+        if (herb) {
+          reacted++;
+          b.scared = 5 + rand() * 3; b.fx = c.x; b.fz = c.z;
+          reply(b, "alert");
+        }
+        break;
+      case "friendly":
+        if (same || (herb && c.diet === "herbivore")) {
+          reacted++;
+          b.calm = 30; b.provoked = 0; b.scared = 0;
+          if (b.mode === "flee" || b.mode === "chase") b.mode = "wander";
+          if (same) reply(b, "friendly");
+        }
+        break;
+      case "neutral":
+        if (same) { reacted++; reply(b, "neutral"); }
+        break;
+    }
+  }
+  return reacted;
 }
