@@ -91,7 +91,7 @@ class AudioEngine {
     if (pos && listenerDist > 260) return;
     if (this.live >= MAX_VOICES) return;
     const voice = voiceFor(spec, len);
-    const shape = callShape(kind);
+    const shape = callShape(kind, len);
     const sizeLoud = Math.min(1, 0.45 + len / 18);
     const out = ctx.createGain();
     out.gain.value = shape.loud * sizeLoud * (pos ? 1 : 0.75);
@@ -105,7 +105,7 @@ class AudioEngine {
     } else out.connect(this.sfx);
 
     const growl = Math.max(0, Math.min(1, voice.growl + shape.growlAdd));
-    const curve = this.curve(shape.drive);
+    const curve = this.curve(Math.min(1, shape.drive + voice.drive));
     const t0 = ctx.currentTime + 0.02;
     let end = t0;
     this.live++;

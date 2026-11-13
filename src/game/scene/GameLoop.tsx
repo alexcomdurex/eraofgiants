@@ -223,8 +223,8 @@ export function GameLoop() {
         if (Math.random() < 0.25) hud.push(`Um ${bot.spec.name} está te atacando!`);
       },
       call: (bot, kind) => {
-        bot.roarAnim = Math.min(1, callDuration(kind) / 1.3 + 0.2);
         const bl = bodyLength(bot.spec, bot.growth);
+        bot.roarAnim = Math.min(1, callDuration(kind, bl) / 1.3 + 0.2);
         audio.playCall(kind, bot.spec, bl, { x: bot.x, y: bot.y + bl * 0.3, z: bot.z }, Math.hypot(bot.x - p.x, bot.z - p.z));
       },
     });
