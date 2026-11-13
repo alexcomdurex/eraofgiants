@@ -79,7 +79,7 @@ function Layer({ part, props }: { part: Part; props: Prop[] }) {
       m4.compose(v.set(p.x, p.y - 0.2, p.z), q.setFromEuler(e.set(0, p.r, 0)), sc.setScalar(p.s));
       m4.multiply(local);
       mesh.setMatrixAt(i, m4);
-      if (part.palette) mesh.setColorAt(i, col.set(part.palette[Math.floor(p.c * part.palette.length) % part.palette.length]));
+      if (part.palette) mesh.setColorAt(i, col.set(part.palette[Math.floor(p.c * part.palette.length) % part.palette.length] ?? part.color));
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -128,7 +128,7 @@ export function Fish() {
       const z = (rand() - 0.5) * 1400;
       const h = heightAt(x, z);
       if (h > -3) continue;
-      list.push({ x, z, y: Math.max(h + 1.2, -6 + rand() * 4.5), r: 4 + rand() * 8, speed: 0.3 + rand() * 0.5, n: 8, color: FISH_COLORS[list.length % FISH_COLORS.length], size: 0.6 + rand() * 1.2 });
+      list.push({ x, z, y: Math.max(h + 1.2, -6 + rand() * 4.5), r: 4 + rand() * 8, speed: 0.3 + rand() * 0.5, n: 8, color: FISH_COLORS[list.length % FISH_COLORS.length] ?? "#ff8c42", size: 0.6 + rand() * 1.2 });
     }
     // a few in lakes near the coast mouth too
     return list;

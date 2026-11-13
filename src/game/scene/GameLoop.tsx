@@ -207,9 +207,9 @@ export function GameLoop() {
     r.hurt = Math.max(0, r.hurt - dt * 2);
 
     // ---------- camera ----------
-    const dist = (5 + len * 1.5) * r.input.camZoom;
+    const dist = (2.6 + len * 1.7) * r.input.camZoom;
     const pitch = r.input.camPitch;
-    const headY = p.y + len * 0.3;
+    const headY = p.y + len * 0.28 + 0.3;
     tmp.set(
       p.x - fx * Math.cos(pitch) * dist,
       headY + Math.sin(pitch) * dist,

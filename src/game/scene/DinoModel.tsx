@@ -48,6 +48,7 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
     legs.current.forEach((leg, i) => {
       if (!leg) return;
       const info = rig.legs[i];
+      if (!info) return;
       const off = rig.quad ? ((info.front ? 1 : 0) ^ (info.side > 0 ? 1 : 0) ? Math.PI : 0) : info.side > 0 ? Math.PI : 0;
       const swing = Math.sin(phase.current + off) * amp;
       const swimKick = motion.swimming ? Math.sin(t * 4 + off) * 0.5 : 0;
@@ -73,10 +74,12 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
   const tailChain = (i: number): ReactNode => {
     if (i >= rig.tail.length) return null;
     const seg = rig.tail[i];
+    const prevLen = rig.tail[i - 1]?.len ?? 0;
+    if (!seg) return null;
     return (
       <group
         ref={(el) => { tails.current[i] = el; }}
-        position={i === 0 ? rig.tailPivot : [0, 0, -rig.tail[i - 1].len]}
+        position={i === 0 ? rig.tailPivot : [0, 0, -prevLen]}
       >
         <mesh geometry={seg.geom} material={DINO_MATERIAL} />
         {tailChain(i + 1)}

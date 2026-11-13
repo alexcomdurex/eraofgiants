@@ -28,3 +28,15 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Era Of Giants — architecture rules
+
+- Game rules (survival, growth, bots, world generation) live in `src/game/sim/` as plain TypeScript with no React or three.js imports, so they stay unit-testable.
+- Per-frame state lives in the mutable runtime (`src/game/runtime.ts`); React/zustand (`src/game/store.ts`) only holds HUD values, throttled — never call setState inside `useFrame`.
+- A single stepper (`src/game/scene/GameLoop.tsx`) advances input, actions, player, survival, bots, camera and HUD in that order.
+- Dinosaurs are procedural low-poly rigs built once per species and shared (`dinoRig.ts`), because CC0 model sources were unreachable from the sandbox; replace with GLBs only if a CC0 source becomes available.
+- Coins and purchases are changed only through security-definer database functions (`buy_dino`, `claim_survival_coins`, `save_growth`); profiles have no client UPDATE policy so players cannot edit coins directly.
+- The menu price list in `src/game/data/dinos.ts` must match `public.dino_price()`; a test enforces this.
+- Accounts are username + password: the username maps to a synthetic email (`src/lib/account.ts`) and email auto-confirm is on, so password recovery by email is not possible.
+- Multiplayer is client-authoritative broadcast + presence on one realtime channel at 5 Hz; bots are simulated locally per client (not synced).
+- Dev-only debug hook: `window.__eog` exposes the live runtime (teleport via `player.x/z`, set `vitals.growth`, push `actions`).

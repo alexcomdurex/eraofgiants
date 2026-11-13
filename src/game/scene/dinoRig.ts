@@ -1,7 +1,7 @@
 // Procedural low-poly dinosaur rigs. Geometry is built once per species in
 // unit length (nose-to-tail ≈ 1) and shared by every instance.
 import * as THREE from "three";
-import { mergeGeometries } from "three-stdlib";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { DinoSpec, Plan } from "../data/dinos";
 
 type V3 = [number, number, number];

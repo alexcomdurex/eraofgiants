@@ -1,15 +1,15 @@
 import { Environment, Lightformer, Sky } from "@react-three/drei";
 import { useMemo } from "react";
 import * as THREE from "three";
-import { WORLD_HALF, biomeAt, fbm, heightAt, type Biome } from "../sim/world";
+import { WORLD_HALF, biomeAt, fbm, heightAt, valueNoise, type Biome } from "../sim/world";
 
 const BIOME_COLORS: Record<Biome, [string, string]> = {
   desert: ["#e3c27f", "#d4a862"],
   coast: ["#e9d8a6", "#cdb98a"],
-  temperate: ["#4f7a3a", "#3e6530"],
+  temperate: ["#5a8a3c", "#2f5a2a"],
   sequoia: ["#3d5a2c", "#4a3a26"],
   badlands: ["#b8643a", "#d08752"],
-  savanna: ["#b5a95a", "#8f9a4a"],
+  savanna: ["#c9b35e", "#8a9a46"],
   ocean: ["#c9b98a", "#a89a72"],
 };
 
@@ -30,7 +30,8 @@ export function Terrain() {
       const biome = biomeAt(x, z);
       const [c1, c2] = BIOME_COLORS[biome];
       a.set(c1); b.set(c2);
-      a.lerp(b, fbm(x * 0.03, z * 0.03, 2));
+      a.lerp(b, Math.min(1, Math.max(0, (fbm(x * 0.02, z * 0.02, 3) - 0.3) * 2.2)));
+      a.offsetHSL(0, 0, (valueNoise(x * 0.35, z * 0.35) - 0.5) * 0.06);
       if (biome === "badlands" && h > 14) a.copy(rockA).lerp(rockB, (Math.floor(h / 4) % 2) * 0.6 + fbm(x * 0.1, z * 0.1, 1) * 0.3);
       if (h < 1.2 && h > -1.5) a.lerp(sand, 0.85);
       else if (h <= -1.5) a.copy(sand).lerp(deep, Math.min(1, -h / 25));
@@ -60,7 +61,7 @@ export function Atmosphere() {
   return (
     <>
       <color attach="background" args={["#cfe0e6"]} />
-      <fog attach="fog" args={["#d9e2dc", 120, 520]} />
+      <fog attach="fog" args={["#cdd9d4", 160, 560]} />
       <Sky distance={4500} sunPosition={[300, 160, -200]} turbidity={6} rayleigh={1.2} mieCoefficient={0.006} />
       <hemisphereLight args={["#fff4dc", "#6b5a3a", 0.9]} />
       <directionalLight position={[300, 260, -200]} intensity={1.8} color="#ffe7c2" />

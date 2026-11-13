@@ -1,14 +1,15 @@
 import type { DinoSpec } from "../data/dinos";
 
 // Growth goes 0 (hatchling) -> 1 (adult).
-export const MIN_SCALE = 0.3;
+export const MIN_SCALE = 0.35;
+export const MIN_LENGTH = 1.1; // meters — keeps the smallest hatchlings visible and playable
 
 export function sizeScale(growth: number): number {
   return MIN_SCALE + (1 - MIN_SCALE) * clamp01(growth);
 }
 
 export function bodyLength(spec: DinoSpec, growth: number): number {
-  return spec.length * sizeScale(growth);
+  return Math.max(MIN_LENGTH, spec.length * sizeScale(growth));
 }
 
 export function maxHealth(spec: DinoSpec, growth: number): number {
