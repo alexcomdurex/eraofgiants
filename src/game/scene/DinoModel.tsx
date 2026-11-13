@@ -1,0 +1,104 @@
+import { useFrame } from "@react-three/fiber";
+import { useRef, type ReactNode } from "react";
+import type * as THREE from "three";
+import type { DinoSpec } from "../data/dinos";
+import { DINO_MATERIAL, getRig } from "./dinoRig";
+
+export type Motion = {
+  length: number; // meters
+  speed: number; // m/s
+  sleeping: boolean;
+  attack: number; // 1 → 0
+  dead: boolean;
+  swimming: boolean;
+};
+
+export function newMotion(length: number): Motion {
+  return { length, speed: 0, sleeping: false, attack: 0, dead: false, swimming: false };
+}
+
+export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) {
+  const rig = getRig(spec);
+  const root = useRef<THREE.Group>(null);
+  const head = useRef<THREE.Group>(null);
+  const jaw = useRef<THREE.Group>(null);
+  const tails = useRef<(THREE.Group | null)[]>([]);
+  const legs = useRef<(THREE.Group | null)[]>([]);
+  const phase = useRef(Math.random() * 10);
+  const pose = useRef({ sleep: 0, dead: 0 });
+
+  useFrame((state, raw) => {
+    const dt = Math.min(raw, 0.05);
+    const g = root.current;
+    if (!g) return;
+    const L = Math.max(0.1, motion.length);
+    g.scale.setScalar(L);
+    const unitSpeed = motion.speed / L;
+    phase.current += dt * unitSpeed * (rig.quad ? 5.5 : 4.5);
+    const amp = Math.min(0.8, unitSpeed * 1.1);
+    const ps = pose.current;
+    ps.sleep += ((motion.sleeping ? 1 : 0) - ps.sleep) * Math.min(1, dt * 3);
+    ps.dead += ((motion.dead ? 1 : 0) - ps.dead) * Math.min(1, dt * 3);
+    const t = state.clock.elapsedTime;
+
+    g.position.y = -rig.hip * L * 0.55 * ps.sleep + Math.abs(Math.sin(phase.current)) * amp * 0.01 * L;
+    if (motion.swimming) g.position.y -= 0;
+    g.rotation.z = ps.dead * 1.45;
+
+    legs.current.forEach((leg, i) => {
+      if (!leg) return;
+      const info = rig.legs[i];
+      const off = rig.quad ? ((info.front ? 1 : 0) ^ (info.side > 0 ? 1 : 0) ? Math.PI : 0) : info.side > 0 ? Math.PI : 0;
+      const swing = Math.sin(phase.current + off) * amp;
+      const swimKick = motion.swimming ? Math.sin(t * 4 + off) * 0.5 : 0;
+      leg.rotation.x = (swing + swimKick) * (1 - ps.sleep) + -1.25 * ps.sleep * (info.front ? -0.6 : 1);
+    });
+    const sway = 0.1 + amp * 0.12;
+    tails.current.forEach((tg, i) => {
+      if (!tg) return;
+      tg.rotation.y = Math.sin(t * 1.7 + phase.current * 0.5 - i * 0.7) * sway * (1 + i * 0.4) * (1 - ps.dead);
+      if (i === 0) tg.rotation.x = -rig.tailDroop - ps.sleep * 0.25;
+    });
+    if (head.current) {
+      const atk = motion.attack > 0 ? Math.sin(motion.attack * Math.PI) : 0;
+      head.current.rotation.x = atk * 0.45 + ps.sleep * 0.5 + Math.sin(phase.current * 2) * 0.03 * amp;
+      head.current.rotation.y = Math.sin(t * 0.4 + phase.current) * 0.08 * (1 - amp);
+    }
+    if (jaw.current) {
+      const atk = motion.attack > 0 ? Math.sin(motion.attack * Math.PI) : 0;
+      jaw.current.rotation.x = 0.04 + atk * 0.6 + (ps.dead > 0.5 ? 0.3 : 0);
+    }
+  });
+
+  const tailChain = (i: number): ReactNode => {
+    if (i >= rig.tail.length) return null;
+    const seg = rig.tail[i];
+    return (
+      <group
+        ref={(el) => { tails.current[i] = el; }}
+        position={i === 0 ? rig.tailPivot : [0, 0, -rig.tail[i - 1].len]}
+      >
+        <mesh geometry={seg.geom} material={DINO_MATERIAL} />
+        {tailChain(i + 1)}
+      </group>
+    );
+  };
+
+  return (
+    <group ref={root}>
+      <mesh geometry={rig.body} material={DINO_MATERIAL} />
+      <group ref={head} position={rig.headPivot}>
+        <mesh geometry={rig.head} material={DINO_MATERIAL} />
+        <group ref={jaw} position={rig.jawPivot}>
+          <mesh geometry={rig.jaw} material={DINO_MATERIAL} />
+        </group>
+      </group>
+      {tailChain(0)}
+      {rig.legs.map((leg, i) => (
+        <group key={i} ref={(el) => { legs.current[i] = el; }} position={leg.pivot}>
+          <mesh geometry={leg.geom} material={DINO_MATERIAL} />
+        </group>
+      ))}
+    </group>
+  );
+}

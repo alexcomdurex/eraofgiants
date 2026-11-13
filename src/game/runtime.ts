@@ -1,0 +1,42 @@
+// Mutable per-frame game state shared between the stepper, scene and HUD.
+// Lives outside React on purpose: nothing here triggers re-renders.
+import type { DinoSpec } from "./data/dinos";
+import type { Bot } from "./sim/bots";
+import type { Vitals } from "./sim/survival";
+import type { Prop, PropGrid } from "./sim/world";
+
+export type Action = "eat" | "drink" | "attack" | "sleep";
+
+export type RemoteState = {
+  id: string; name: string; sp: string; g: number;
+  x: number; y: number; z: number; ry: number; m: number; // m: 0 idle 1 walk 2 run 3 sleep 4 dead
+  hp: number;
+};
+
+export type Runtime = {
+  spec: DinoSpec;
+  username: string;
+  player: {
+    x: number; y: number; z: number; heading: number; speed: number;
+    swimming: boolean; sleeping: boolean; attackAnim: number; alive: boolean; sprinting: boolean;
+  };
+  vitals: Vitals;
+  input: { jx: number; jy: number; keys: Set<string>; sprintHeld: boolean; camYaw: number; camPitch: number; camZoom: number };
+  actions: Action[];
+  bots: Bot[];
+  props: Prop[];
+  grid: PropGrid;
+  bushes: Prop[];
+  remotes: Map<string, RemoteState>;
+  hurt: number;
+  actionCd: number;
+  sendHit: ((target: string, dmg: number) => void) | null;
+};
+
+let current: Runtime | null = null;
+export function setRuntime(r: Runtime) { current = r; }
+export function rt(): Runtime {
+  if (!current) throw new Error("runtime not initialised");
+  return current;
+}
+export function hasRuntime() { return current !== null; }

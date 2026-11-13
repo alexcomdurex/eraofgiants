@@ -1,0 +1,90 @@
+import { useRef, useState, type PointerEvent as RPE } from "react";
+import { Beef, Droplets, Footprints, Moon, Swords } from "lucide-react";
+import { rt, type Action } from "../runtime";
+import { useHud } from "../store";
+
+const RADIUS = 52;
+
+export function Joystick() {
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const active = useRef<number | null>(null);
+  const center = useRef({ x: 0, y: 0 });
+
+  const update = (e: RPE<HTMLDivElement>) => {
+    let dx = e.clientX - center.current.x, dy = e.clientY - center.current.y;
+    const d = Math.hypot(dx, dy);
+    if (d > RADIUS) { dx = (dx / d) * RADIUS; dy = (dy / d) * RADIUS; }
+    setKnob({ x: dx, y: dy });
+    const r = rt();
+    r.input.jx = dx / RADIUS;
+    r.input.jy = -dy / RADIUS;
+  };
+  const end = () => {
+    active.current = null;
+    setKnob({ x: 0, y: 0 });
+    const r = rt();
+    r.input.jx = 0;
+    r.input.jy = 0;
+  };
+
+  return (
+    <div
+      className="joystick touch-none"
+      onPointerDown={(e) => {
+        if (active.current !== null) return;
+        active.current = e.pointerId;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const rect = e.currentTarget.getBoundingClientRect();
+        center.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        update(e);
+      }}
+      onPointerMove={(e) => { if (e.pointerId === active.current) update(e); }}
+      onPointerUp={(e) => { if (e.pointerId === active.current) end(); }}
+      onPointerCancel={(e) => { if (e.pointerId === active.current) end(); }}
+      aria-label="Joystick de movimento"
+    >
+      <div className="joystick-knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
+    </div>
+  );
+}
+
+function press(a: Action) {
+  rt().actions.push(a);
+}
+
+export function ActionButtons() {
+  const { canEat, canDrink, canAttack, sleeping, eatLabel } = useHud();
+  const [sprint, setSprint] = useState(false);
+  const setSprintHeld = (v: boolean) => { rt().input.sprintHeld = v; setSprint(v); };
+  return (
+    <div className="action-cluster touch-none">
+      <button
+        className="action-btn action-btn--attack"
+        data-ready={canAttack}
+        onPointerDown={(e) => { e.preventDefault(); press("attack"); }}
+        aria-label="Atacar"
+      >
+        <Swords /> <span>Atacar</span>
+      </button>
+      <button
+        className="action-btn action-btn--sprint"
+        data-ready={sprint}
+        onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setSprintHeld(true); }}
+        onPointerUp={() => setSprintHeld(false)}
+        onPointerCancel={() => setSprintHeld(false)}
+        aria-label="Correr"
+      >
+        <Footprints /> <span>Correr</span>
+      </button>
+      <button className="action-btn" data-ready={canEat} onPointerDown={(e) => { e.preventDefault(); press("eat"); }} aria-label={eatLabel}>
+        <Beef /> <span>Comer</span>
+      </button>
+      <button className="action-btn" data-ready={canDrink} onPointerDown={(e) => { e.preventDefault(); press("drink"); }} aria-label="Beber">
+        <Droplets /> <span>Beber</span>
+      </button>
+      <button className="action-btn" data-ready={sleeping} onPointerDown={(e) => { e.preventDefault(); press("sleep"); }} aria-label="Dormir">
+        <Moon /> <span>{sleeping ? "Acordar" : "Dormir"}</span>
+      </button>
+    </div>
+  );
+}
