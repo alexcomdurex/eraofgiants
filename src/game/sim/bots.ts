@@ -35,7 +35,7 @@ export type Target = {
   x: number; z: number; len: number; diet: "herbivore" | "carnivore"; alive: boolean;
 };
 
-const DEFENSIVE = new Set(["stegosaurus", "triceratops", "ankylosaurus", "deinocheirus", "edmontosaurus"]);
+const DEFENSIVE = new Set(["stegosaurus", "triceratops", "ankylosaurus", "deinocheirus", "edmontosaurus", "styracosaurus", "therizinosaurus", "brachiosaurus", "patagotitan", "euskelosaurus"]);
 export const BOT_COUNT = 30;
 const CARCASS_TIME = 150;
 

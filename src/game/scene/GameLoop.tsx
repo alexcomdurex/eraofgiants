@@ -176,7 +176,7 @@ export function GameLoop() {
       for (const pr of r.grid.near(nx, nz, near)) {
         const cr = COLLIDE_R[pr.kind];
         if (!cr) continue;
-        const rad = cr * pr.s + len * 0.12;
+        const rad = cr * pr.s + Math.min(len, 12) * 0.12; // capped so giant sauropods can still pass between trees
         const dx = nx - pr.x, dz = nz - pr.z;
         const d = Math.hypot(dx, dz);
         if (d < rad && d > 0.001) { nx = pr.x + (dx / d) * rad; nz = pr.z + (dz / d) * rad; }

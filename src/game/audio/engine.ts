@@ -84,6 +84,16 @@ class AudioEngine {
     this.muffle.frequency.setTargetAtTime(on ? 650 : 20000, this.ctx.currentTime, 0.25);
   }
 
+  /** Menu voice preview: unmutes if needed and waits for the audio context before playing. */
+  async preview(kind: CallKind, spec: DinoSpec, len: number) {
+    if (this.muted) this.setMuted(false);
+    const ctx = this.ensure();
+    if (!ctx) return false;
+    if (ctx.state !== "running") { try { await ctx.resume(); } catch { return false; } }
+    this.playCall(kind, spec, len, null);
+    return true;
+  }
+
   /** Play a dinosaur call. `pos` null = the player's own voice (not positioned). */
   playCall(kind: CallKind, spec: DinoSpec, len: number, pos: Pos | null, listenerDist = 0) {
     const ctx = this.ensure();

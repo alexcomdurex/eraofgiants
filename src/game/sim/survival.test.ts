@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DINOS, STARTER_DINOS } from "../data/dinos";
 import { freshVitals, stepVitals, eat } from "./survival";
 
@@ -42,16 +42,23 @@ describe("survival", () => {
 });
 
 describe("catalogue", () => {
-  it("has the 19 requested species split by diet", () => {
-    expect(DINOS).toHaveLength(19);
-    expect(DINOS.filter((d) => d.diet === "herbivore")).toHaveLength(8);
+  it("has the 25 requested species split by diet", () => {
+    expect(DINOS).toHaveLength(25);
+    expect(DINOS.filter((d) => d.diet === "herbivore")).toHaveLength(14);
     expect(DINOS.filter((d) => d.diet === "carnivore")).toHaveLength(11);
   });
   it("starter dinosaurs are psittacosaurus and velociraptor", () => {
     expect(STARTER_DINOS.sort()).toEqual(["psittacosaurus", "velociraptor"]);
   });
-  it("prices shown in the menu match the database price list", () => {
-    const sql = readFileSync("drizzle/migrations/0000_era_of_giants_profiles.sql", "utf8");
+  it("includes the six newly requested herbivores", () => {
+    for (const id of ["brachiosaurus", "patagotitan", "plateosaurus", "euskelosaurus", "styracosaurus", "therizinosaurus"])
+      expect(DINOS.find((d) => d.id === id)?.diet, id).toBe("herbivore");
+  });
+  it("prices shown in the menu match the latest database price list", () => {
+    const dir = "drizzle/migrations";
+    const latest = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()
+      .filter((f) => readFileSync(`${dir}/${f}`, "utf8").includes("FUNCTION public.dino_price")).pop()!;
+    const sql = readFileSync(`${dir}/${latest}`, "utf8");
     for (const d of DINOS) {
       const m = sql.match(new RegExp(`WHEN '${d.id}' THEN (\\d+)`));
       expect(m?.[1], d.id).toBe(String(d.price));

@@ -10,7 +10,10 @@ export type Plan =
   | "ceratopsian"
   | "ankylosaur"
   | "psittacosaur"
-  | "crocodilian";
+  | "crocodilian"
+  | "sauropod"
+  | "prosauropod"
+  | "therizinosaur";
 
 export type Features = {
   sail?: number; // sail height (fraction of body length)
@@ -26,6 +29,9 @@ export type Features = {
   club?: boolean;
   scutes?: boolean;
   beak?: boolean;
+  tallNeck?: boolean; // giraffe-like upright neck, taller shoulders
+  frillSpikes?: boolean; // spiky frill + single nose horn
+  claws?: boolean; // huge scythe hand claws
 };
 
 export type DinoSpec = {
@@ -63,6 +69,18 @@ export const DINOS: DinoSpec[] = [
     colors: { body: "#7a6450", belly: "#cdb894", accent: "#a33a26" }, features: { frillHorns: true }, blurb: "Três chifres e muita vida." },
   { id: "ankylosaurus", name: "Anquilossauro", diet: "herbivore", price: 3000, plan: "ankylosaur", length: 7.5, hp: 1400, speed: 3, sprint: 6.5, bite: 40, swim: 0.4,
     colors: { body: "#6d6047", belly: "#bfae88", accent: "#3b3226" }, features: { club: true }, blurb: "Um tanque blindado com clava." },
+  { id: "plateosaurus", name: "Plateossauro", diet: "herbivore", price: 900, plan: "prosauropod", length: 8, hp: 480, speed: 4.4, sprint: 10, bite: 14, swim: 0.7,
+    colors: { body: "#8a7a4e", belly: "#e0d3a8", accent: "#5a4a2c" }, features: {}, blurb: "Pescoço longo, anda sobre duas patas." },
+  { id: "euskelosaurus", name: "Euskelossauro", diet: "herbivore", price: 1400, plan: "prosauropod", length: 10, hp: 680, speed: 4, sprint: 9, bite: 18, swim: 0.7,
+    colors: { body: "#6e5a44", belly: "#d6c4a0", accent: "#9a5632" }, features: { hump: true }, blurb: "Robusto ancestral dos gigantes." },
+  { id: "styracosaurus", name: "Estiracossauro", diet: "herbivore", price: 2200, plan: "ceratopsian", length: 5.5, hp: 950, speed: 4, sprint: 9.5, bite: 36, swim: 0.5,
+    colors: { body: "#6b5a46", belly: "#cdb894", accent: "#c27a2e" }, features: { frillSpikes: true }, blurb: "Coroa de espinhos e um grande chifre." },
+  { id: "therizinosaurus", name: "Terizinossauro", diet: "herbivore", price: 3500, plan: "therizinosaur", length: 10, hp: 1150, speed: 3.8, sprint: 8.5, bite: 58, swim: 0.6,
+    colors: { body: "#5e4a3a", belly: "#d9c6a2", accent: "#e8dcc0" }, features: { longArms: true, feathers: true, claws: true, beak: true }, blurb: "Garras de um metro, pacífico mas perigoso." },
+  { id: "brachiosaurus", name: "Braquiossauro", diet: "herbivore", price: 6000, plan: "sauropod", length: 22, hp: 2600, speed: 3.4, sprint: 6.5, bite: 55, swim: 0.7,
+    colors: { body: "#7a7f66", belly: "#cfcbb0", accent: "#4f5444" }, features: { tallNeck: true }, blurb: "Alcança as copas mais altas." },
+  { id: "patagotitan", name: "Patagotitan", diet: "herbivore", price: 8000, plan: "sauropod", length: 31, hp: 3400, speed: 3.2, sprint: 6, bite: 65, swim: 0.7,
+    colors: { body: "#8a7560", belly: "#d8c9ac", accent: "#5c4a3a" }, features: {}, blurb: "O maior animal que já andou na Terra." },
   // ---------- Carnívoros ----------
   { id: "velociraptor", name: "Velociraptor", diet: "carnivore", price: 0, plan: "raptor", length: 2, hp: 100, speed: 5, sprint: 12, bite: 10, swim: 0.6,
     colors: { body: "#a0683a", belly: "#e6d2ac", accent: "#3a2a1f" }, features: { feathers: true }, blurb: "Pequeno caçador astuto." },

@@ -78,6 +78,9 @@ const SHAPES: Record<Plan, Shape> = {
   ceratopsian: { quad: true, hip: 0.2, frontHip: 0.17, tilt: 0, torso: { w: 0.1, h: 0.1, half: 0.2 }, neck: { len: 0.05, pitch: -0.1, r: 0.06 }, head: { len: 0.15, w: 0.06, h: 0.065 }, snout: "short", tail: { lens: [0.11, 0.1, 0.08], r: 0.06, droop: 0.1 }, legR: 0.045, arm: 0, armR: 0 },
   ankylosaur: { quad: true, hip: 0.13, frontHip: 0.12, tilt: 0, torso: { w: 0.13, h: 0.08, half: 0.22 }, neck: { len: 0.04, pitch: -0.1, r: 0.05 }, head: { len: 0.08, w: 0.05, h: 0.04 }, snout: "short", tail: { lens: [0.13, 0.13, 0.12], r: 0.04, droop: -0.02 }, legR: 0.04, arm: 0, armR: 0 },
   psittacosaur: { quad: false, hip: 0.2, frontHip: 0, tilt: 0.2, torso: { w: 0.065, h: 0.075, half: 0.13 }, neck: { len: 0.07, pitch: 0.7, r: 0.035 }, head: { len: 0.07, w: 0.04, h: 0.045 }, snout: "short", tail: { lens: [0.15, 0.14, 0.13], r: 0.045, droop: 0.1 }, legR: 0.03, arm: 0.08, armR: 0.015 },
+  sauropod: { quad: true, hip: 0.17, frontHip: 0.17, tilt: 0, torso: { w: 0.07, h: 0.08, half: 0.15 }, neck: { len: 0.34, pitch: 0.55, r: 0.03 }, head: { len: 0.045, w: 0.016, h: 0.018 }, snout: "short", tail: { lens: [0.16, 0.15, 0.14], r: 0.05, droop: 0.06 }, legR: 0.03, arm: 0, armR: 0 },
+  prosauropod: { quad: false, hip: 0.22, frontHip: 0, tilt: 0.15, torso: { w: 0.05, h: 0.06, half: 0.13 }, neck: { len: 0.16, pitch: 0.8, r: 0.024 }, head: { len: 0.06, w: 0.02, h: 0.022 }, snout: "normal", tail: { lens: [0.17, 0.16, 0.15], r: 0.045, droop: 0.05 }, legR: 0.026, arm: 0.08, armR: 0.013 },
+  therizinosaur: { quad: false, hip: 0.3, frontHip: 0, tilt: 0.42, torso: { w: 0.08, h: 0.095, half: 0.13 }, neck: { len: 0.16, pitch: 1.05, r: 0.028 }, head: { len: 0.06, w: 0.022, h: 0.026 }, snout: "short", tail: { lens: [0.12, 0.1, 0.08], r: 0.05, droop: 0.2 }, legR: 0.035, arm: 0.12, armR: 0.016 },
   crocodilian: { quad: true, sprawl: true, hip: 0.06, frontHip: 0.06, tilt: 0, torso: { w: 0.07, h: 0.04, half: 0.18 }, neck: { len: 0.04, pitch: 0, r: 0.045 }, head: { len: 0.2, w: 0.04, h: 0.026 }, snout: "long", tail: { lens: [0.15, 0.14, 0.13], r: 0.05, droop: 0.02 }, legR: 0.018, arm: 0, armR: 0 },
 };
 
@@ -103,8 +106,9 @@ export function getRig(spec: DinoSpec): DinoRig {
 }
 
 function build(spec: DinoSpec): DinoRig {
-  const S = SHAPES[spec.plan];
   const f = spec.features;
+  let S = SHAPES[spec.plan];
+  if (f.tallNeck) S = { ...S, frontHip: S.frontHip * 1.45, neck: { ...S.neck, pitch: 1.15, len: S.neck.len * 1.05 } };
   const { body: BODY, belly: BELLY, accent: ACC } = spec.colors;
   let { w: tw, h: th, half } = S.torso;
   if (f.hump) { tw *= 1.35; th *= 1.35; }
@@ -134,6 +138,7 @@ function build(spec: DinoSpec): DinoRig {
       body.seg(G.cyl, BODY, sh, el, S.armR);
       body.seg(G.taper, BODY, el, hand, S.armR);
       body.add(G.cone, BONE, [hand[0], hand[1] - 0.004, hand[2] + 0.006], [S.armR * 0.6, S.armR * 3, S.armR * 0.6], [2.2, 0, 0]);
+      if (f.claws) for (const k of [-1, 0, 1]) body.add(G.cone, BONE, [hand[0] + k * S.armR * 0.7, hand[1] - 0.03, hand[2] + 0.01], [S.armR * 0.35, 0.07, S.armR * 0.35], [2.7, 0, k * 0.12]);
       if (f.feathers) body.add(G.box, ACC, [el[0] + s * 0.004, el[1] - 0.006, el[2] - 0.004], [0.004, arm * 0.35, arm * 0.8], [0.6, 0, 0]);
     }
   }
@@ -196,6 +201,16 @@ function build(spec: DinoSpec): DinoRig {
     head.add(G.sphere, ACC, [0, hh * 0.9, -hl * 0.05], [hw * 2.2, hh * 2.0, 0.012], [-0.55, 0, 0]);
     for (const s of [-1, 1]) head.add(G.cone, BONE, [s * hw * 0.5, hh * 0.9, hl * 0.4], [0.012, 0.11, 0.012], [1.05, 0, 0]);
     head.add(G.cone, BONE, [0, hh * 0.55, hl * 0.82], [0.01, 0.035, 0.01], [0.4, 0, 0]);
+  }
+  if (f.frillSpikes) {
+    const fy = hh * 0.9, fz = -hl * 0.05, fr = hh * 1.7;
+    head.add(G.sphere, ACC, [0, fy, fz], [hw * 1.9, fr, 0.012], [-0.55, 0, 0]);
+    for (let i = 0; i < 6; i++) {
+      const a = -1.15 + (i / 5) * 2.3;
+      const ex = Math.sin(a) * hw * 1.8, ey = Math.cos(a) * fr;
+      head.add(G.cone, BONE, [ex, fy + ey * Math.cos(0.55), fz - ey * Math.sin(0.55)], [0.008, 0.06, 0.008], [-0.55, 0, -a]);
+    }
+    head.add(G.cone, BONE, [0, hh * 0.6, hl * 0.8], [0.013, 0.09, 0.013], [0.35, 0, 0]);
   }
   if (f.beak) head.add(G.cone, BONE, [0, -hh * 0.15, hl * 0.78], [hw * 0.5, hh * 0.6, hw * 0.5], [2.4, 0, 0]);
   if (spec.plan === "ceratopsian" || spec.plan === "hadrosaur" || spec.plan === "stegosaur")

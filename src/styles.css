@@ -200,6 +200,15 @@
   .dino-stat { display: grid; grid-template-columns: 6rem 1fr; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: var(--muted-foreground); }
   .dino-stat-track { height: 0.45rem; border-radius: 999px; background: var(--muted); overflow: hidden; }
   .dino-stat-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--primary)); border-radius: inherit; }
+  .voice-preview { display: grid; gap: 0.55rem; padding: 0.8rem; border-radius: var(--radius); background: var(--muted); }
+  .voice-title { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; font-weight: 700; color: var(--foreground); }
+  .voice-stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
+  .voice-stage { display: flex; flex-direction: column; align-items: center; padding: 0.35rem 0.2rem; border-radius: calc(var(--radius) - 4px); border: 1px solid var(--border); background: var(--card); color: var(--muted-foreground); font-size: 0.75rem; font-weight: 700; cursor: pointer; }
+  .voice-stage small { font-size: 0.65rem; font-weight: 500; opacity: 0.8; }
+  .voice-stage[data-active="true"] { border-color: var(--primary); color: var(--primary); box-shadow: var(--amber-glow); }
+  .voice-calls { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; gap: 0.35rem; }
+  .voice-call { width: 3.6rem; height: 3.6rem; font-size: 0.6rem; touch-action: manipulation; }
+  .voice-call[data-playing="true"] { background: color-mix(in oklch, var(--call) 30%, var(--card)); transform: scale(1.06); }
   .menu-roster { display: flex; flex-direction: column; gap: 0.9rem; }
   .dino-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
   .dino-card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; padding: 0.7rem; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); text-align: left; cursor: pointer; transition: transform 0.15s, border-color 0.15s; }

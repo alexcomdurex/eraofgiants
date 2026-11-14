@@ -24,6 +24,10 @@ const PLAN: Record<Plan, PlanVoice> = {
   ceratopsian: { pitch: 0.92, wave: "sawtooth", f1: 320, f2: 720, q: 5, noise: 0.35, noiseHz: 500, growl: 0.25, vibrato: 8 },
   ankylosaur: { pitch: 0.88, wave: "square", f1: 240, f2: 560, q: 4, noise: 0.5, noiseHz: 350, growl: 0.35, vibrato: 5 },
   psittacosaur: { pitch: 1.15, wave: "triangle", f1: 1500, f2: 2800, q: 7, noise: 0.12, noiseHz: 2500, growl: 0, vibrato: 35 },
+  // sauropods: deep booming honks (resonant, little rasp)
+  sauropod: { pitch: 0.95, wave: "triangle", f1: 300, f2: 720, q: 9, noise: 0.18, noiseHz: 320, growl: 0, vibrato: 7 },
+  prosauropod: { pitch: 1.0, wave: "sawtooth", f1: 620, f2: 1400, q: 6, noise: 0.25, noiseHz: 900, growl: 0.1, vibrato: 16 },
+  therizinosaur: { pitch: 0.95, wave: "sawtooth", f1: 460, f2: 1100, q: 5, noise: 0.55, noiseHz: 1300, growl: 0.25, vibrato: 12 },
   crocodilian: { pitch: 0.85, wave: "square", f1: 180, f2: 420, q: 3, noise: 0.75, noiseHz: 1800, growl: 0.6, vibrato: 4 },
 };
 
