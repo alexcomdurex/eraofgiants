@@ -106,7 +106,7 @@ export function Multiplayer() {
     if (!channel || document.hidden) return;
     const r = rt();
     const p = r.player;
-    const m = !p.alive ? 4 : p.sleeping ? 3 : p.speed > r.spec.speed * 1.2 ? 2 : p.speed > 0.3 ? 1 : 0;
+    const m = !p.alive ? 4 : p.flying ? 5 : p.sleeping ? 3 : p.speed > r.spec.speed * 1.2 ? 2 : p.speed > 0.3 ? 1 : 0;
     const x = Math.round(p.x * 100) / 100, z = Math.round(p.z * 100) / 100, ry = Math.round(p.heading * 100) / 100;
     const l = last.current;
     const moved = Math.abs(x - l.x) + Math.abs(z - l.z) + Math.abs(ry - l.ry) > 0.02 || m !== l.m;

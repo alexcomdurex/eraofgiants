@@ -261,6 +261,7 @@
   .action-btn--sprint[data-ready="true"] { border-color: var(--energy); color: var(--energy); }
 
   .call-row { position: absolute; right: 0.9rem; bottom: 16.85rem; display: flex; flex-direction: column; gap: 0.4rem; }
+  .game-root[data-flyer="true"] .call-row { bottom: 17.9rem; }
   @media (max-height: 680px) { .call-row { flex-direction: row; } }
   .call-btn { --call: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.05rem; width: 3.2rem; height: 3.2rem; border-radius: 999px; background: var(--glass-strong); border: 2px solid color-mix(in oklch, var(--call) 70%, transparent); color: var(--call); font-size: 0.56rem; font-weight: 800; cursor: pointer; touch-action: none; transition: transform 0.08s, opacity 0.2s; }
   .call-btn svg { width: 1.05rem; height: 1.05rem; }

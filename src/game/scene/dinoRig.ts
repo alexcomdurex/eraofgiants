@@ -81,6 +81,7 @@ const SHAPES: Record<Plan, Shape> = {
   sauropod: { quad: true, hip: 0.17, frontHip: 0.17, tilt: 0, torso: { w: 0.07, h: 0.08, half: 0.15 }, neck: { len: 0.34, pitch: 0.55, r: 0.03 }, head: { len: 0.045, w: 0.016, h: 0.018 }, snout: "short", tail: { lens: [0.16, 0.15, 0.14], r: 0.05, droop: 0.06 }, legR: 0.03, arm: 0, armR: 0 },
   prosauropod: { quad: false, hip: 0.22, frontHip: 0, tilt: 0.15, torso: { w: 0.05, h: 0.06, half: 0.13 }, neck: { len: 0.16, pitch: 0.8, r: 0.024 }, head: { len: 0.06, w: 0.02, h: 0.022 }, snout: "normal", tail: { lens: [0.17, 0.16, 0.15], r: 0.045, droop: 0.05 }, legR: 0.026, arm: 0.08, armR: 0.013 },
   therizinosaur: { quad: false, hip: 0.3, frontHip: 0, tilt: 0.42, torso: { w: 0.08, h: 0.095, half: 0.13 }, neck: { len: 0.16, pitch: 1.05, r: 0.028 }, head: { len: 0.06, w: 0.022, h: 0.026 }, snout: "short", tail: { lens: [0.12, 0.1, 0.08], r: 0.05, droop: 0.2 }, legR: 0.035, arm: 0.12, armR: 0.016 },
+  pterosaur: { quad: false, hip: 0.12, frontHip: 0, tilt: 0.35, torso: { w: 0.05, h: 0.055, half: 0.1 }, neck: { len: 0.14, pitch: 0.7, r: 0.02 }, head: { len: 0.22, w: 0.025, h: 0.03 }, snout: "long", tail: { lens: [0.04, 0.03, 0.02], r: 0.015, droop: 0.1 }, legR: 0.015, arm: 0.12, armR: 0.012 },
   crocodilian: { quad: true, sprawl: true, hip: 0.06, frontHip: 0.06, tilt: 0, torso: { w: 0.07, h: 0.04, half: 0.18 }, neck: { len: 0.04, pitch: 0, r: 0.045 }, head: { len: 0.2, w: 0.04, h: 0.026 }, snout: "long", tail: { lens: [0.15, 0.14, 0.13], r: 0.05, droop: 0.02 }, legR: 0.018, arm: 0, armR: 0 },
 };
 

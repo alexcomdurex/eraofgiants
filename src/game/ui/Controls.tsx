@@ -1,5 +1,5 @@
-import { useRef, useState, type PointerEvent as RPE } from "react";
-import { Beef, Droplets, Footprints, Moon, Swords } from "lucide-react";
+import { useRef, useState, type PointerEvent as RPE, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Beef, Bird, Droplets, Footprints, Moon, PlaneLanding, Swords } from "lucide-react";
 import { rt, type Action } from "../runtime";
 import { CALL_KINDS, CALL_NAMES } from "../sim/calls";
 import { CALL_ICONS } from "./callIcons";
@@ -54,14 +54,54 @@ function press(a: Action) {
   rt().actions.push(a);
 }
 
-export function ActionButtons() {
-  const { canEat, canDrink, canAttack, sleeping, eatLabel } = useHud();
+function HoldButton({ label, icon, onHold }: { label: string; icon: ReactNode; onHold: (v: boolean) => void }) {
+  const [held, setHeld] = useState(false);
+  const set = (v: boolean) => { onHold(v); setHeld(v); };
+  return (
+    <button
+      className="action-btn"
+      data-ready={held}
+      onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); set(true); }}
+      onPointerUp={() => set(false)}
+      onPointerCancel={() => set(false)}
+      aria-label={label}
+    >
+      {icon} <span>{label}</span>
+    </button>
+  );
+}
+
+export function ActionButtons({ canFly = false }: { canFly?: boolean }) {
+  const { canEat, canDrink, canAttack, sleeping, eatLabel, flying } = useHud();
   const [sprint, setSprint] = useState(false);
   const setSprintHeld = (v: boolean) => { rt().input.sprintHeld = v; setSprint(v); };
+  if (flying) {
+    return (
+      <div className="action-cluster touch-none">
+        <button className="action-btn" data-ready={canAttack} onPointerDown={(e) => { e.preventDefault(); press("attack"); }} aria-label="Atacar">
+          <Swords /> <span>Atacar</span>
+        </button>
+        <button className="action-btn" data-ready onPointerDown={(e) => { e.preventDefault(); press("fly"); }} aria-label="Pousar">
+          <PlaneLanding /> <span>Pousar</span>
+        </button>
+        <HoldButton label="Subir" icon={<ArrowUp />} onHold={(v) => { rt().input.flyUp = v; }} />
+        <HoldButton label="Descer" icon={<ArrowDown />} onHold={(v) => { rt().input.flyDown = v; }} />
+        <HoldButton label="Acelerar" icon={<Footprints />} onHold={(v) => { rt().input.sprintHeld = v; }} />
+        <button className="action-btn" data-ready={canDrink} onPointerDown={(e) => { e.preventDefault(); press("drink"); }} aria-label="Beber">
+          <Droplets /> <span>Beber</span>
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="action-cluster touch-none">
+      {canFly && (
+        <button className="action-btn" onPointerDown={(e) => { e.preventDefault(); press("fly"); }} aria-label="Voar">
+          <Bird /> <span>Voar</span>
+        </button>
+      )}
       <button
-        className="action-btn action-btn--attack"
+        className={canFly ? "action-btn" : "action-btn action-btn--attack"}
         data-ready={canAttack}
         onPointerDown={(e) => { e.preventDefault(); press("attack"); }}
         aria-label="Atacar"

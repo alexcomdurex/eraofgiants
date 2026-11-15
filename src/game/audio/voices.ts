@@ -28,6 +28,7 @@ const PLAN: Record<Plan, PlanVoice> = {
   sauropod: { pitch: 0.95, wave: "triangle", f1: 300, f2: 720, q: 9, noise: 0.18, noiseHz: 320, growl: 0, vibrato: 7 },
   prosauropod: { pitch: 1.0, wave: "sawtooth", f1: 620, f2: 1400, q: 6, noise: 0.25, noiseHz: 900, growl: 0.1, vibrato: 16 },
   therizinosaur: { pitch: 0.95, wave: "sawtooth", f1: 460, f2: 1100, q: 5, noise: 0.55, noiseHz: 1300, growl: 0.25, vibrato: 12 },
+  pterosaur: { pitch: 1.1, wave: "sawtooth", f1: 1400, f2: 3000, q: 5, noise: 0.5, noiseHz: 2600, growl: 0.1, vibrato: 20 },
   crocodilian: { pitch: 0.85, wave: "square", f1: 180, f2: 420, q: 3, noise: 0.75, noiseHz: 1800, growl: 0.6, vibrato: 4 },
 };
 
