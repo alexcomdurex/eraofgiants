@@ -27,7 +27,7 @@ function world() {
 }
 
 const KEY_ACTIONS: Record<string, Action> = {
-  KeyE: "eat", KeyQ: "drink", Space: "attack", KeyF: "attack", KeyX: "sleep",
+  KeyE: "eat", KeyQ: "drink", Space: "attack", KeyF: "attack", KeyX: "sleep", KeyV: "fly",
   Digit1: "call:friendly", Digit2: "call:threat", Digit3: "call:neutral", Digit4: "call:alert",
 };
 
@@ -42,16 +42,16 @@ export function Game({
     const sp = spawnPoint(Math.floor(Math.random() * 1e9), spec.diet, aquatic(spec));
     const r: Runtime = {
       spec, username,
-      player: { x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, heading: 0, speed: 0, swimming: false, sleeping: false, attackAnim: 0, roarAnim: 0, alive: true, sprinting: false },
+      player: { x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, heading: 0, speed: 0, swimming: false, sleeping: false, attackAnim: 0, roarAnim: 0, alive: true, sprinting: false, flying: false, landing: false, vy: 0, takeoff: 0 },
       vitals: freshVitals(maxHealth(spec, growth), growth),
-      input: { jx: 0, jy: 0, keys: new Set(), sprintHeld: false, camYaw: 0, camPitch: 0.35, camZoom: 1 },
+      input: { jx: 0, jy: 0, keys: new Set(), sprintHeld: false, flyUp: false, flyDown: false, camYaw: 0, camPitch: 0.35, camZoom: 1 },
       actions: [], bots: createBots(Math.floor(Math.random() * 1e6)),
       props: w.props, grid: w.grid, bushes: [], remotes: new Map(), hurt: 0, actionCd: 0, sendHit: null,
       sendCall: null, callCd: 0, remoteCalls: new Map(),
     };
     setRuntime(r);
     if (import.meta.env.DEV) (window as unknown as { __eog: Runtime }).__eog = r; // dev-only debug hook
-    useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false, myCall: null, callReady: true });
+    useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false, myCall: null, callReady: true, flying: false, altitude: 0 });
     return r;
     // a fresh life per mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -141,7 +141,7 @@ export function Game({
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 
   return (
-    <div id="game-root" className="game-root">
+    <div id="game-root" className="game-root" data-flyer={!!spec.fly}>
       <div
         className="game-canvas touch-none"
         onPointerDown={(e) => { if (!drag.current) { drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); } }}
@@ -174,9 +174,12 @@ export function Game({
       {!dead && (
         <>
           <Joystick />
-          <ActionButtons />
+          <ActionButtons canFly={!!spec.fly} />
           <CallButtons />
-          <div className="key-hints">WASD mover · Shift correr · Espaço atacar · E comer · Q beber · X dormir · 1–4 rugidos · arraste para girar a câmera</div>
+          <div className="key-hints">
+            WASD mover · Shift correr · Espaço atacar · E comer · Q beber · X dormir · 1–4 rugidos
+            {spec.fly ? " · V voar/pousar · R subir · C descer" : ""} · arraste para girar a câmera
+          </div>
         </>
       )}
       {dead && (

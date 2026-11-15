@@ -15,6 +15,13 @@
       "when": 1794650799655,
       "tag": "0001_add_six_herbivores",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794755846556,
+      "tag": "0002_add_pterosaurs",
+      "breakpoints": true
     }
   ]
 }

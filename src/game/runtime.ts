@@ -6,11 +6,11 @@ import type { CallKind } from "./sim/calls";
 import type { Vitals } from "./sim/survival";
 import type { Prop, PropGrid } from "./sim/world";
 
-export type Action = "eat" | "drink" | "attack" | "sleep" | `call:${CallKind}`;
+export type Action = "eat" | "drink" | "attack" | "sleep" | "fly" | `call:${CallKind}`;
 
 export type RemoteState = {
   id: string; name: string; sp: string; g: number;
-  x: number; y: number; z: number; ry: number; m: number; // m: 0 idle 1 walk 2 run 3 sleep 4 dead
+  x: number; y: number; z: number; ry: number; m: number; // m: 0 idle 1 walk 2 run 3 sleep 4 dead 5 flying
   hp: number;
 };
 
@@ -20,9 +20,10 @@ export type Runtime = {
   player: {
     x: number; y: number; z: number; heading: number; speed: number;
     swimming: boolean; sleeping: boolean; attackAnim: number; roarAnim: number; alive: boolean; sprinting: boolean;
+    flying: boolean; landing: boolean; vy: number; takeoff: number;
   };
   vitals: Vitals;
-  input: { jx: number; jy: number; keys: Set<string>; sprintHeld: boolean; camYaw: number; camPitch: number; camZoom: number };
+  input: { jx: number; jy: number; keys: Set<string>; sprintHeld: boolean; flyUp: boolean; flyDown: boolean; camYaw: number; camPitch: number; camZoom: number };
   actions: Action[];
   bots: Bot[];
   props: Prop[];

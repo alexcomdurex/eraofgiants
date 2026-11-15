@@ -58,6 +58,47 @@ export const LAKES = [
   { x: 150, z: 460, r: 26 }, // badlands pool
 ];
 
+// Rivers: polylines from inland lakes down to the sea (x > COAST_START).
+// Half-width grows downstream; the bed sits below sea level so the water plane fills it.
+export const RIVERS: { name: string; pts: [number, number][] }[] = [
+  { name: "Rio das Sequoias", pts: [[-420, -420], [-300, -350], [-150, -330], [0, -380], [120, -420], [250, -340], [360, -260], [470, -220]] },
+  { name: "Rio da Savana", pts: [[-460, 0], [-330, 30], [-180, 70], [-40, 60], [70, -10], [180, -60], [290, -20], [380, 20], [480, 40]] },
+  { name: "Rio do Cânion", pts: [[-440, 470], [-320, 400], [-180, 390], [-20, 430], [150, 460], [270, 390], [370, 330], [480, 300]] },
+];
+const RIVER_W0 = 6, RIVER_W1 = 14;
+const RIVER_BED = -2.8;
+type RSeg = { ax: number; az: number; bx: number; bz: number; w0: number; w1: number; minx: number; maxx: number; minz: number; maxz: number };
+const RSEGS: RSeg[] = [];
+for (const r of RIVERS) {
+  const n = r.pts.length - 1;
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = r.pts[i]!, [bx, bz] = r.pts[i + 1]!;
+    const w0 = RIVER_W0 + (RIVER_W1 - RIVER_W0) * (i / n), w1 = RIVER_W0 + (RIVER_W1 - RIVER_W0) * ((i + 1) / n);
+    const pad = w1 * 3 + 20;
+    RSEGS.push({ ax, az, bx, bz, w0, w1, minx: Math.min(ax, bx) - pad, maxx: Math.max(ax, bx) + pad, minz: Math.min(az, bz) - pad, maxz: Math.max(az, bz) + pad });
+  }
+}
+
+/** Distance to the nearest river centre line in river half-widths (< 1 = in the channel). */
+export function riverDist(x: number, z: number): number {
+  // gentle meanders
+  const px = x + Math.sin(z * 0.021) * 11 + Math.sin(z * 0.057) * 4;
+  const pz = z + Math.sin(x * 0.019) * 11 + Math.sin(x * 0.061) * 4;
+  let best = Infinity;
+  for (const s of RSEGS) {
+    if (px < s.minx || px > s.maxx || pz < s.minz || pz > s.maxz) continue;
+    const dx = s.bx - s.ax, dz = s.bz - s.az;
+    const t = Math.max(0, Math.min(1, ((px - s.ax) * dx + (pz - s.az) * dz) / (dx * dx + dz * dz)));
+    const d = Math.hypot(px - (s.ax + dx * t), pz - (s.az + dz * t)) / (s.w0 + (s.w1 - s.w0) * t);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+export function inRiver(x: number, z: number) {
+  return riverDist(x, z) < 1.1;
+}
+
 function warp(x: number, z: number) {
   return {
     wx: x + (fbm(x * 0.004 + 11, z * 0.004) - 0.5) * 140,
@@ -101,6 +142,10 @@ export function heightAt(x: number, z: number): number {
     const d = Math.hypot(x - l.x, z - l.z) / l.r;
     if (d < 1.6) h = -4 + (h + 4) * smoothstep(0.55, 1.6, d);
   }
+
+  // Rivers carve channels (and canyons through the mesas)
+  const rd = riverDist(x, z);
+  if (rd < 2.4) h = Math.min(h, RIVER_BED + (h - RIVER_BED) * smoothstep(0.55, 2.4, rd));
 
   // Coast → open sea
   const c = smoothstep(COAST_START - 20, OCEAN_START, wx);

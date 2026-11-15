@@ -13,7 +13,8 @@ export type Plan =
   | "crocodilian"
   | "sauropod"
   | "prosauropod"
-  | "therizinosaur";
+  | "therizinosaur"
+  | "pterosaur";
 
 export type Features = {
   sail?: number; // sail height (fraction of body length)
@@ -32,6 +33,8 @@ export type Features = {
   tallNeck?: boolean; // giraffe-like upright neck, taller shoulders
   frillSpikes?: boolean; // spiky frill + single nose horn
   claws?: boolean; // huge scythe hand claws
+  pteroCrest?: boolean; // long backward head crest (Pteranodon)
+  wingSpan?: number; // half wingspan as a fraction of body length (default 1)
 };
 
 export type DinoSpec = {
@@ -46,6 +49,7 @@ export type DinoSpec = {
   sprint: number; // adult sprint speed m/s
   bite: number; // adult attack damage
   swim: number; // swim speed multiplier (1 = normal)
+  fly?: number; // adult flight speed m/s — only pterosaurs can fly
   colors: { body: string; belly: string; accent: string };
   features: Features;
   blurb: string;
@@ -104,9 +108,16 @@ export const DINOS: DinoSpec[] = [
     colors: { body: "#3c4434", belly: "#a9a882", accent: "#1f241a" }, features: { scutes: true }, blurb: "Terror das costas e pântanos." },
   { id: "spinosaurus", name: "Espinossauro", diet: "carnivore", price: 5000, plan: "spinosaurid", length: 15, hp: 1600, speed: 4.4, sprint: 9.5, bite: 85, swim: 2,
     colors: { body: "#5a5a48", belly: "#d1c7a0", accent: "#b23c26" }, features: { sail: 0.12 }, blurb: "O gigante semiaquático com vela." },
+  // ---------- Voadores (carnívoros) ----------
+  { id: "pteranodon", name: "Pteranodonte", diet: "carnivore", price: 1800, plan: "pterosaur", length: 3, hp: 260, speed: 2.5, sprint: 5, bite: 18, swim: 0.8, fly: 18,
+    colors: { body: "#c9b48e", belly: "#efe4cc", accent: "#b2452a" }, features: { pteroCrest: true, wingSpan: 1.05 }, blurb: "Plana sobre o mar e mergulha atrás de peixes." },
+  { id: "quetzalcoatlus", name: "Quetzalcoatlus", diet: "carnivore", price: 4000, plan: "pterosaur", length: 6, hp: 900, speed: 4, sprint: 8, bite: 45, swim: 0.6, fly: 16,
+    colors: { body: "#8f8a7a", belly: "#ddd5c0", accent: "#c4622e" }, features: { tallNeck: true, wingSpan: 0.9 }, blurb: "Um gigante dos céus, alto como uma girafa." },
 ];
 
 export const DINO_BY_ID: Record<string, DinoSpec> = Object.fromEntries(DINOS.map((d) => [d.id, d]));
 export const HERBIVORES = DINOS.filter((d) => d.diet === "herbivore");
 export const CARNIVORES = DINOS.filter((d) => d.diet === "carnivore");
+export const FLYERS = DINOS.filter((d) => !!d.fly);
+export const canFly = (d: DinoSpec) => !!d.fly;
 export const STARTER_DINOS = DINOS.filter((d) => d.price === 0).map((d) => d.id);
