@@ -3,6 +3,10 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { rt } from "../runtime";
 import { heightAt, rng, type Prop, type PropKind } from "../sim/world";
+import { barkTexture, foliageTexture, rockTexture, skinTexture, tiled } from "./textures";
+
+type Tex = "bark" | "leaf" | "rock" | "plain";
+const TEX: Record<Exclude<Tex, "plain">, () => THREE.Texture> = { bark: barkTexture, leaf: foliageTexture, rock: rockTexture };
 
 type Part = {
   geom: THREE.BufferGeometry;
@@ -10,6 +14,8 @@ type Part = {
   pos: [number, number, number];
   scale: [number, number, number];
   palette?: string[];
+  tex?: Tex; // default: bark for trunks (cylinders), leaf for the rest
+  rep?: [number, number]; // texture tiling on this part
 };
 
 const ico = new THREE.IcosahedronGeometry(1, 0);
@@ -31,7 +37,7 @@ const PARTS: Record<PropKind, Part[]> = {
     { geom: ico1, color: "#4f7f35", pos: [0, 5.8, 0], scale: [3.4, 2.8, 3.4], palette: ["#4f7f35", "#5f8c3a", "#6b8f2f", "#4a7330"] },
   ],
   sequoia: [
-    { geom: taper, color: "#8a3e22", pos: [0, 20, 0], scale: [2.6, 40, 2.6], palette: ["#8a3e22", "#7a3520", "#94482a"] },
+    { geom: taper, color: "#8a3e22", pos: [0, 20, 0], scale: [2.6, 40, 2.6], rep: [3, 12], palette: ["#8a3e22", "#7a3520", "#94482a"] },
     { geom: cone, color: "#2c4a26", pos: [0, 40, 0], scale: [6, 22, 6] },
     { geom: cone, color: "#33552b", pos: [0, 30, 0], scale: [7, 10, 7] },
   ],
@@ -44,16 +50,16 @@ const PARTS: Record<PropKind, Part[]> = {
     { geom: ico, color: "#3f7a34", pos: [0, 7.3, 0], scale: [3.4, 0.9, 3.4], palette: ["#3f7a34", "#4f8a3a"] },
   ],
   cactus: [
-    { geom: cyl, color: "#4f7a3a", pos: [0, 2, 0], scale: [0.45, 4, 0.45] },
-    { geom: cyl, color: "#4f7a3a", pos: [0.85, 2.6, 0], scale: [0.28, 1.8, 0.28] },
-    { geom: cyl, color: "#4f7a3a", pos: [-0.8, 2.1, 0], scale: [0.26, 1.4, 0.26] },
+    { geom: cyl, color: "#4f7a3a", pos: [0, 2, 0], scale: [0.45, 4, 0.45], tex: "leaf", rep: [3, 2] },
+    { geom: cyl, color: "#4f7a3a", pos: [0.85, 2.6, 0], scale: [0.28, 1.8, 0.28], tex: "leaf", rep: [3, 2] },
+    { geom: cyl, color: "#4f7a3a", pos: [-0.8, 2.1, 0], scale: [0.26, 1.4, 0.26], tex: "leaf", rep: [3, 2] },
   ],
-  rock: [{ geom: dodec, color: "#8c857a", pos: [0, 0.5, 0], scale: [1.8, 1.3, 1.6], palette: ["#8c857a", "#7a7266", "#a0563a", "#b8754a"] }],
+  rock: [{ geom: dodec, color: "#8c857a", pos: [0, 0.5, 0], scale: [1.8, 1.3, 1.6], tex: "rock", rep: [2, 2], palette: ["#8c857a", "#7a7266", "#a0563a", "#b8754a"] }],
   bush: [{ geom: ico, color: "#4d7a34", pos: [0, 0.8, 0], scale: [1.4, 1.1, 1.4], palette: ["#4d7a34", "#5b8a3a", "#6f8f3a", "#3f6a2e"] }],
   fern: [{ geom: cone, color: "#5e9a3e", pos: [0, 0.6, 0], scale: [1.1, 1.3, 1.1], palette: ["#5e9a3e", "#4f8a36"] }],
   coral: [
-    { geom: cone, color: "#ffffff", pos: [0, 0.8, 0], scale: [0.7, 1.8, 0.7], palette: ["#ff6f61", "#ff9f43", "#c56cf0", "#ffd166", "#ef476f", "#06d6a0"] },
-    { geom: ico, color: "#ffffff", pos: [0.6, 0.5, 0.3], scale: [0.6, 0.6, 0.6], palette: ["#ffb4a2", "#f78fb3", "#ffd166", "#e56b6f"] },
+    { geom: cone, color: "#ffffff", pos: [0, 0.8, 0], scale: [0.7, 1.8, 0.7], tex: "rock", palette: ["#ff6f61", "#ff9f43", "#c56cf0", "#ffd166", "#ef476f", "#06d6a0"] },
+    { geom: ico, color: "#ffffff", pos: [0.6, 0.5, 0.3], scale: [0.6, 0.6, 0.6], tex: "rock", palette: ["#ffb4a2", "#f78fb3", "#ffd166", "#e56b6f"] },
   ],
   kelp: [
     { geom: box, color: "#3f6b2a", pos: [0, 3, 0], scale: [0.35, 6, 0.08], palette: ["#3f6b2a", "#5a7a2a", "#4d6b1f"] },
@@ -67,10 +73,12 @@ const col = new THREE.Color();
 
 function Layer({ part, props }: { part: Part; props: Prop[] }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const material = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: part.palette ? "#ffffff" : part.color, flatShading: true, roughness: 0.9 }),
-    [part],
-  );
+  const material = useMemo(() => {
+    const kind: Tex = part.tex ?? (part.geom === cyl || part.geom === taper ? "bark" : "leaf");
+    const [rx, ry]: [number, number] = part.rep ?? (kind === "bark" ? [2, 3] : [2, 2]);
+    const map = kind === "plain" ? null : tiled(TEX[kind](), rx, ry);
+    return new THREE.MeshStandardMaterial({ color: part.palette ? "#ffffff" : part.color, flatShading: true, roughness: 0.9, map });
+  }, [part]);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -134,7 +142,7 @@ export function Fish() {
     return list;
   }, []);
   const count = schools.reduce((a, s) => a + s.n, 0);
-  const material = useMemo(() => new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.5 }), []);
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.5, map: tiled(skinTexture(), 1, 2) }), []);
 
   useLayoutEffect(() => {
     const mesh = ref.current;

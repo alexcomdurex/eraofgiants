@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { DinoSpec, Plan } from "../data/dinos";
+import { skinTexture } from "./textures";
 
 type V3 = [number, number, number];
 
@@ -38,10 +39,16 @@ class Parts {
     const m = new THREE.Matrix4().compose(va.add(vb).multiplyScalar(0.5), q, new THREE.Vector3(r, len, r));
     this.push(base, color, m);
   }
+  /** A flat membrane triangle, built in both windings because the material is front-side only. */
+  tri(color: string, a: V3, b: V3, c: V3) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...b], 3));
+    this.push(g, color, new THREE.Matrix4());
+  }
   private push(base: THREE.BufferGeometry, color: string, m: THREE.Matrix4) {
     const g = base.index ? base.toNonIndexed() : base.clone();
-    if (g.getAttribute("uv")) g.deleteAttribute("uv");
     g.applyMatrix4(m);
+    boxUV(g);
     const c = new THREE.Color(color);
     const n = g.getAttribute("position").count;
     const arr = new Float32Array(n * 3);
@@ -54,6 +61,28 @@ class Parts {
     g.computeBoundingSphere();
     return g;
   }
+}
+
+const SKIN_TILE = 7; // scale tiles per unit body length
+
+/** Box-projected UVs per triangle (from its face normal) so the shared scale texture wraps every part. */
+function boxUV(g: THREE.BufferGeometry) {
+  const pos = g.getAttribute("position");
+  const uv = new Float32Array(pos.count * 2);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    n.subVectors(c, b).cross(a.clone().sub(b));
+    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    for (let k = 0; k < 3; k++) {
+      const v = k === 0 ? a : k === 1 ? b : c;
+      const [u, w] = ax >= ay && ax >= az ? [v.z, v.y] : ay >= az ? [v.x, v.z] : [v.x, v.y];
+      uv[(i + k) * 2] = u * SKIN_TILE;
+      uv[(i + k) * 2 + 1] = w * SKIN_TILE;
+    }
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  if (g.getAttribute("normal")) g.deleteAttribute("normal");
 }
 
 type Shape = {
@@ -86,12 +115,14 @@ const SHAPES: Record<Plan, Shape> = {
 };
 
 export type LegRig = { pivot: V3; geom: THREE.BufferGeometry; front: boolean; side: number };
+export type WingRig = { pivot: V3; geom: THREE.BufferGeometry; side: number };
 export type DinoRig = {
   body: THREE.BufferGeometry;
   headPivot: V3; head: THREE.BufferGeometry;
   jawPivot: V3; jaw: THREE.BufferGeometry;
   tailPivot: V3; tailDroop: number; tail: { geom: THREE.BufferGeometry; len: number }[];
   legs: LegRig[];
+  wings: WingRig[]; // pterosaurs only: pivot at the shoulder, spread along ±x
   hip: number; // unit hip height
   quad: boolean;
 };
@@ -130,7 +161,8 @@ function build(spec: DinoSpec): DinoRig {
   body.add(G.sphere, BODY, neckBase, [S.neck.r * 1.3, S.neck.r * 1.3, S.neck.r * 1.5]);
 
   // arms (bipeds)
-  if (!S.quad && S.arm > 0) {
+  const ptero = spec.plan === "pterosaur";
+  if (!S.quad && S.arm > 0 && !ptero) {
     const arm = f.longArms ? S.arm * 2 : S.arm;
     for (const s of [-1, 1]) {
       const sh: V3 = [s * tw * 0.7, torsoY - th * 0.05 + Math.sin(tilt) * half * 0.7, torsoZ + half * 0.72];
@@ -213,6 +245,7 @@ function build(spec: DinoSpec): DinoRig {
     }
     head.add(G.cone, BONE, [0, hh * 0.6, hl * 0.8], [0.013, 0.09, 0.013], [0.35, 0, 0]);
   }
+  if (f.pteroCrest) head.add(G.cone, ACC, [0, hh * 0.75, -hl * 0.2], [0.006, hl * 0.8, hh * 1.1], [-1.3, 0, 0]);
   if (f.beak) head.add(G.cone, BONE, [0, -hh * 0.15, hl * 0.78], [hw * 0.5, hh * 0.6, hw * 0.5], [2.4, 0, 0]);
   if (spec.plan === "ceratopsian" || spec.plan === "hadrosaur" || spec.plan === "stegosaur")
     head.add(G.cone, BONE, [0, -hh * 0.2, hl * 0.3 + sn[2] * 0.95], [hw * 0.6, hh * 0.5, hw * 0.6], [2.2, 0, 0]);
@@ -266,8 +299,33 @@ function build(spec: DinoSpec): DinoRig {
     for (const s of [-1, 1]) legs.push({ pivot: [s * tw * 0.78, S.hip, torsoZ - half * 0.12], geom: mkLeg(S.hip, S.legR, 0), front: false, side: s });
   }
 
+  // ---------- wings (membrane from the long arm to the hind body) ----------
+  const wings: WingRig[] = [];
+  if (ptero) {
+    const span = f.wingSpan ?? 1;
+    const sy = torsoY + th * 0.25 + Math.sin(tilt) * half * 0.6;
+    const sz = torsoZ + half * 0.55;
+    for (const s of [-1, 1]) {
+      const p = new Parts();
+      const elbow: V3 = [s * span * 0.28, 0.01, 0.04];
+      const wrist: V3 = [s * span * 0.46, 0.015, 0.06];
+      const tip: V3 = [s * span, -0.01, -0.1];
+      const midTrail: V3 = [s * span * 0.5, -0.01, -half * 0.9];
+      const root: V3 = [s * tw * 0.2, -th * 0.4, -half * 1.5];
+      p.seg(G.cyl, BODY, [0, 0, 0], elbow, S.armR * 1.3);
+      p.seg(G.taper, BODY, wrist, elbow, S.armR);
+      p.seg(G.taper, BODY, tip, wrist, S.armR * 0.7);
+      for (const k of [-1, 0, 1]) p.add(G.cone, BONE, [wrist[0], wrist[1] - 0.01, wrist[2] + 0.02 + k * 0.006], [0.004, 0.03, 0.004], [2.5, 0, 0]);
+      p.tri(ACC, [0, 0, 0], wrist, midTrail);
+      p.tri(ACC, [0, 0, 0], midTrail, root);
+      p.tri(ACC, wrist, tip, midTrail);
+      wings.push({ pivot: [s * tw * 0.6, sy, sz], geom: p.merge(), side: s });
+    }
+  }
+
   return {
     body: body.merge(),
+    wings,
     headPivot: neckEnd,
     head: head.merge(),
     jawPivot,
@@ -282,3 +340,12 @@ function build(spec: DinoSpec): DinoRig {
 }
 
 export const DINO_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.82, metalness: 0 });
+
+/** The shared dinosaur material, with the scale texture attached on first use (browser only). */
+export function dinoMaterial() {
+  if (!DINO_MATERIAL.map && typeof document !== "undefined") {
+    DINO_MATERIAL.map = skinTexture();
+    DINO_MATERIAL.needsUpdate = true;
+  }
+  return DINO_MATERIAL;
+}

@@ -1,7 +1,13 @@
 import { Environment, Lightformer, Sky } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { WORLD_HALF, biomeAt, fbm, heightAt, valueNoise, type Biome } from "../sim/world";
+import { groundTexture, tiled, waterNormals } from "./textures";
+
+const GROUND_TILE_M = 4.5; // metres per repeat of the ground grain
+const WATER_TILE_M = 22;
+const WATER_FLOW = 0.012; // ripple drift, tiles per second
 
 const BIOME_COLORS: Record<Biome, [string, string]> = {
   desert: ["#e3c27f", "#d4a862"],
@@ -41,18 +47,28 @@ export function Terrain() {
     g.computeVertexNormals();
     return g;
   }, []);
+  const map = useMemo(() => tiled(groundTexture(), (WORLD_HALF * 2 + 400) / GROUND_TILE_M), []);
   return (
     <mesh geometry={geom}>
-      <meshStandardMaterial vertexColors flatShading roughness={0.95} />
+      <meshStandardMaterial vertexColors flatShading roughness={0.95} map={map} />
     </mesh>
   );
 }
 
 export function Water() {
+  const a = useMemo(() => tiled(waterNormals(), 8000 / WATER_TILE_M), []);
+  const mat = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ color: "#2a7f9e", transparent: true, opacity: 0.8, roughness: 0.18, metalness: 0.15, normalMap: a });
+    m.normalScale.set(0.55, 0.55);
+    return m;
+  }, [a]);
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 0.05);
+    a.offset.x += WATER_FLOW * dt; a.offset.y += WATER_FLOW * 0.6 * dt;
+  });
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={0}>
+    <mesh rotation-x={-Math.PI / 2} position-y={0} material={mat}>
       <planeGeometry args={[8000, 8000, 1, 1]} />
-      <meshStandardMaterial color="#2a7f9e" transparent opacity={0.78} roughness={0.12} metalness={0.15} />
     </mesh>
   );
 }

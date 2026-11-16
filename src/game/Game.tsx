@@ -37,7 +37,11 @@ export function Game({
   spec: DinoSpec; username: string; growth: number; coins: number;
   onExit: () => void; onCoins: (c: number) => void; onDeath: () => void;
 }) {
+  // React may run this factory twice (dev double-invoke); keep one runtime so the keyboard,
+  // timers and the scene all share the same live state.
+  const made = useRef<Runtime | null>(null);
   const runtime = useMemo<Runtime>(() => {
+    if (made.current) return made.current;
     const w = world();
     const sp = spawnPoint(Math.floor(Math.random() * 1e9), spec.diet, aquatic(spec));
     const r: Runtime = {
@@ -49,6 +53,7 @@ export function Game({
       props: w.props, grid: w.grid, bushes: [], remotes: new Map(), hurt: 0, actionCd: 0, sendHit: null,
       sendCall: null, callCd: 0, remoteCalls: new Map(),
     };
+    made.current = r;
     setRuntime(r);
     if (import.meta.env.DEV) (window as unknown as { __eog: Runtime }).__eog = r; // dev-only debug hook
     useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false, myCall: null, callReady: true, flying: false, altitude: 0 });

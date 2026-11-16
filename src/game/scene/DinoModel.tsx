@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef, type ReactNode } from "react";
 import type * as THREE from "three";
 import type { DinoSpec } from "../data/dinos";
-import { DINO_MATERIAL, getRig } from "./dinoRig";
+import { dinoMaterial, getRig } from "./dinoRig";
 
 export type Motion = {
   length: number; // meters
@@ -12,10 +12,15 @@ export type Motion = {
   roar: number; // 1 → 0 while calling
   dead: boolean;
   swimming: boolean;
+  flying: boolean;
 };
 
+const FLAP_RATE = 5; // wingbeats are slower for bigger flyers (divided by sqrt of length)
+const FOLDED_SPAN = 0.22; // wing scale when folded into a walking front limb
+const FOLDED_CHORD = 0.35; // membrane tucked in front-to-back when folded
+
 export function newMotion(length: number): Motion {
-  return { length, speed: 0, sleeping: false, attack: 0, roar: 0, dead: false, swimming: false };
+  return { length, speed: 0, sleeping: false, attack: 0, roar: 0, dead: false, swimming: false, flying: false };
 }
 
 /** Head up + mouth open while a call plays (roar goes 1 → 0). */
@@ -30,8 +35,10 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
   const jaw = useRef<THREE.Group>(null);
   const tails = useRef<(THREE.Group | null)[]>([]);
   const legs = useRef<(THREE.Group | null)[]>([]);
+  const wings = useRef<(THREE.Group | null)[]>([]);
+  const material = dinoMaterial();
   const phase = useRef(Math.random() * 10);
-  const pose = useRef({ sleep: 0, dead: 0 });
+  const pose = useRef({ sleep: 0, dead: 0, fly: 0, flap: 0 });
 
   useFrame((state, raw) => {
     const dt = Math.min(raw, 0.05);
@@ -45,11 +52,29 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
     const ps = pose.current;
     ps.sleep += ((motion.sleeping ? 1 : 0) - ps.sleep) * Math.min(1, dt * 3);
     ps.dead += ((motion.dead ? 1 : 0) - ps.dead) * Math.min(1, dt * 3);
+    ps.fly += ((motion.flying && !motion.dead ? 1 : 0) - ps.fly) * Math.min(1, dt * 4);
     const t = state.clock.elapsedTime;
 
     g.position.y = -rig.hip * L * 0.55 * ps.sleep + Math.abs(Math.sin(phase.current)) * amp * 0.01 * L;
     if (motion.swimming) g.position.y -= 0;
     g.rotation.z = ps.dead * 1.45;
+    g.rotation.x = ps.fly * 0.3; // level the body in flight
+
+    if (rig.wings.length) {
+      ps.flap += dt * FLAP_RATE / Math.sqrt(L);
+      // flapping in the air (stronger when slow), folded down as front legs on the ground
+      const beat = Math.sin(ps.flap * Math.PI * 2) * (0.25 + 0.35 * Math.max(0, 1 - unitSpeed / 4)) + 0.08;
+      const walk = Math.sin(phase.current) * amp * 0.5;
+      wings.current.forEach((w, i) => {
+        const info = rig.wings[i];
+        if (!w || !info) return;
+        const ground = -1.2 + walk * info.side;
+        w.rotation.z = info.side * (beat * ps.fly + ground * (1 - ps.fly));
+        w.rotation.y = info.side * -0.5 * (1 - ps.fly);
+        w.scale.x = FOLDED_SPAN + (1 - FOLDED_SPAN) * ps.fly;
+        w.scale.z = FOLDED_CHORD + (1 - FOLDED_CHORD) * ps.fly;
+      });
+    }
 
     legs.current.forEach((leg, i) => {
       if (!leg) return;
@@ -58,7 +83,7 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
       const off = rig.quad ? ((info.front ? 1 : 0) ^ (info.side > 0 ? 1 : 0) ? Math.PI : 0) : info.side > 0 ? Math.PI : 0;
       const swing = Math.sin(phase.current + off) * amp;
       const swimKick = motion.swimming ? Math.sin(t * 4 + off) * 0.5 : 0;
-      leg.rotation.x = (swing + swimKick) * (1 - ps.sleep) + -1.25 * ps.sleep * (info.front ? -0.6 : 1);
+      leg.rotation.x = ((swing + swimKick) * (1 - ps.sleep) + -1.25 * ps.sleep * (info.front ? -0.6 : 1)) * (1 - ps.fly) + 1.2 * ps.fly;
     });
     const sway = 0.1 + amp * 0.12;
     tails.current.forEach((tg, i) => {
@@ -88,7 +113,7 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
         ref={(el) => { tails.current[i] = el; }}
         position={i === 0 ? rig.tailPivot : [0, 0, -prevLen]}
       >
-        <mesh geometry={seg.geom} material={DINO_MATERIAL} />
+        <mesh geometry={seg.geom} material={material} />
         {tailChain(i + 1)}
       </group>
     );
@@ -96,17 +121,22 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
 
   return (
     <group ref={root}>
-      <mesh geometry={rig.body} material={DINO_MATERIAL} />
+      <mesh geometry={rig.body} material={material} />
       <group ref={head} position={rig.headPivot}>
-        <mesh geometry={rig.head} material={DINO_MATERIAL} />
+        <mesh geometry={rig.head} material={material} />
         <group ref={jaw} position={rig.jawPivot}>
-          <mesh geometry={rig.jaw} material={DINO_MATERIAL} />
+          <mesh geometry={rig.jaw} material={material} />
         </group>
       </group>
       {tailChain(0)}
+      {rig.wings.map((wing, i) => (
+        <group key={`w${i}`} ref={(el) => { wings.current[i] = el; }} position={wing.pivot}>
+          <mesh geometry={wing.geom} material={material} />
+        </group>
+      ))}
       {rig.legs.map((leg, i) => (
         <group key={i} ref={(el) => { legs.current[i] = el; }} position={leg.pivot}>
-          <mesh geometry={leg.geom} material={DINO_MATERIAL} />
+          <mesh geometry={leg.geom} material={material} />
         </group>
       ))}
     </group>

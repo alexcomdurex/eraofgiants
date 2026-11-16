@@ -31,6 +31,7 @@ export function PlayerAvatar() {
     motion.roar = p.roarAnim;
     motion.dead = !p.alive;
     motion.swimming = p.swimming;
+    motion.flying = p.flying;
   });
   return (
     <group ref={ref}>
@@ -58,6 +59,7 @@ function BotView({ bot }: { bot: Bot }) {
     motion.roar = bot.roarAnim;
     motion.dead = bot.mode === "dead";
     motion.swimming = bot.swimming;
+    motion.flying = !!bot.spec.fly && bot.alt > 0.6;
     motion.sleeping = false;
   });
   return (

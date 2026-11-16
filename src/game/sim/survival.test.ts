@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { DINOS, STARTER_DINOS } from "../data/dinos";
-import { freshVitals, stepVitals, eat } from "./survival";
+import { damage, energyRate, freshVitals, isDead, stepVitals, eat } from "./survival";
+import { canTakeOff, verticalSpeed } from "./flight";
 
 const idle = { moving: false, sprinting: false, sleeping: false };
 const walk = { moving: true, sprinting: false, sleeping: false };
@@ -41,11 +42,46 @@ describe("survival", () => {
   });
 });
 
+describe("death", () => {
+  it("a well-fed dinosaur hit to zero health stays dead (no healing back)", () => {
+    const v = damage({ ...freshVitals(100, 0.5), hunger: 100, thirst: 100 }, 100);
+    expect(isDead(v)).toBe(true);
+    expect(isDead(sim(10, idle, v))).toBe(true);
+  });
+  it("no healing for a while after taking damage", () => {
+    const v = damage({ ...freshVitals(100, 0.5), hunger: 100, thirst: 100 }, 30);
+    expect(sim(5, idle, v).health).toBe(70);
+  });
+});
+
+describe("flying and swimming cost energy", () => {
+  it("flying drains energy, climbing drains more", () => {
+    const fly = energyRate({ moving: true, sprinting: false, sleeping: false, flying: true });
+    const climb = energyRate({ moving: true, sprinting: false, sleeping: false, flying: true, climbing: true });
+    expect(fly).toBeLessThan(0);
+    expect(climb).toBeLessThan(fly);
+  });
+  it("swimming drains energy, much less for strong swimmers", () => {
+    const land = energyRate({ moving: true, sprinting: false, sleeping: false, swimming: true });
+    const croc = energyRate({ moving: true, sprinting: false, sleeping: false, swimming: true, aquatic: true });
+    expect(land).toBeLessThan(0);
+    expect(croc).toBeLessThan(0);
+    expect(croc).toBeGreaterThan(land);
+  });
+  it("an exhausted flyer cannot climb or take off, only glide down", () => {
+    expect(canTakeOff(5)).toBe(false);
+    expect(verticalSpeed({ up: true, down: false, landing: false, takeoff: 0, energy: 0 })).toBeLessThan(0);
+  });
+});
+
 describe("catalogue", () => {
-  it("has the 25 requested species split by diet", () => {
-    expect(DINOS).toHaveLength(25);
+  it("has the 27 requested species split by diet", () => {
+    expect(DINOS).toHaveLength(27);
     expect(DINOS.filter((d) => d.diet === "herbivore")).toHaveLength(14);
-    expect(DINOS.filter((d) => d.diet === "carnivore")).toHaveLength(11);
+    expect(DINOS.filter((d) => d.diet === "carnivore")).toHaveLength(13);
+  });
+  it("only the Pteranodon and Quetzalcoatlus can fly", () => {
+    expect(DINOS.filter((d) => d.fly).map((d) => d.id).sort()).toEqual(["pteranodon", "quetzalcoatlus"]);
   });
   it("starter dinosaurs are psittacosaurus and velociraptor", () => {
     expect(STARTER_DINOS.sort()).toEqual(["psittacosaurus", "velociraptor"]);

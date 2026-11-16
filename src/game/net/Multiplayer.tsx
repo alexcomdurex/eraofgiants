@@ -158,6 +158,7 @@ function RemoteDino({ id, sp }: { id: string; sp: string }) {
     motion.speed += (v - motion.speed) * 0.2;
     motion.sleeping = s.m === 3;
     motion.dead = s.m === 4;
+    motion.flying = s.m === 5;
     motion.roar = Math.max(0, motion.roar - dt / 1.3);
     const c = rt().remoteCalls.get(id);
     if (c && c.at !== seenCall.current) {
