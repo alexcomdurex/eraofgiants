@@ -3,6 +3,7 @@
 import type { DinoSpec } from "./data/dinos";
 import type { Bot } from "./sim/bots";
 import type { CallKind } from "./sim/calls";
+import type { Critter } from "./sim/critters";
 import type { Vitals } from "./sim/survival";
 import type { Prop, PropGrid } from "./sim/world";
 
@@ -26,6 +27,8 @@ export type Runtime = {
   input: { jx: number; jy: number; keys: Set<string>; sprintHeld: boolean; flyUp: boolean; flyDown: boolean; camYaw: number; camPitch: number; camZoom: number };
   actions: Action[];
   bots: Bot[];
+  /** small non-playable animals around this player (local, not synced) */
+  critters: Critter[];
   props: Prop[];
   grid: PropGrid;
   bushes: Prop[];

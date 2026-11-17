@@ -7,6 +7,7 @@ import { useHud } from "../store";
 import { audio } from "../audio/engine";
 import { callDuration } from "../audio/voices";
 import { aquatic, hitBot, reactToCall, stepBots } from "../sim/bots";
+import { CRITTER_INFO, canHuntCritters, catchCritter, nearestCritter, stepCritters } from "../sim/critters";
 import { CALL_COOLDOWN, type CallKind } from "../sim/calls";
 import { MAX_ALTITUDE, TAKEOFF_COST, TAKEOFF_TIME, airSpeed, canTakeOff, verticalSpeed } from "../sim/flight";
 import { soundscape } from "../sim/soundscape";
@@ -42,6 +43,7 @@ export function GameLoop() {
     const reach = len * 0.5 + 2.5;
     const hud = useHud.getState();
     const canFlySpec = !!spec.fly;
+    const hunter = canHuntCritters(spec.diet, len); // small predators can catch insects, birds and lizards
 
     // ---------- input ----------
     const k = r.input.keys;
@@ -88,6 +90,16 @@ export function GameLoop() {
         if (d < bd) { bd = d; best = b; }
       }
       return { bot: best, d: bd };
+    };
+    const critterNear = () => nearestCritter(r.critters, p.x, p.y, p.z);
+    const eatCritter = () => {
+      const c = catchCritter(r.critters, p.x, p.y, p.z, reach);
+      if (!c) return false;
+      const info = CRITTER_INFO[c.kind];
+      r.vitals = eat(r.vitals, info.food);
+      p.attackAnim = 1; r.actionCd = 0.6;
+      hud.push(`Você comeu ${info.article} ${info.name}!`);
+      return true;
     };
     const nearestRemote = () => {
       let best: string | null = null;
@@ -166,14 +178,20 @@ export function GameLoop() {
             c.bot.meat -= bite;
             r.vitals = eat(r.vitals, 12);
             p.attackAnim = 0.6; r.actionCd = 0.5;
-          } else hud.push("Abata uma presa para comer carne.");
+          } else if (hunter && eatCritter()) {
+            // caught a small animal
+          } else if (!hunter && critterNear().d < reach) hud.push("Você é grande demais para caçar bichos tão pequenos.");
+          else hud.push(hunter ? "Abata uma presa ou cace lagartos, aves e insetos." : "Abata uma presa para comer carne.");
         }
       } else if (a === "attack") {
         const dmg = attackDamage(spec, r.vitals.growth);
         const prey = nearestPrey();
         const rem = nearestRemote();
+        const crit = hunter ? critterNear() : null;
         p.attackAnim = 1; r.actionCd = 0.8;
-        if (prey.bot && prey.d < reach && (!rem.id || prey.d <= rem.d)) {
+        if (crit && crit.d < reach && crit.d <= prey.d && (!rem.id || crit.d <= rem.d)) {
+          eatCritter();
+        } else if (prey.bot && prey.d < reach && (!rem.id || prey.d <= rem.d)) {
           if (hitBot(prey.bot, dmg)) hud.push(`Você abateu um ${prey.bot.spec.name}!`);
         } else if (rem.id && rem.d < reach + 1) {
           r.sendHit?.(rem.id, dmg);
@@ -317,6 +335,7 @@ export function GameLoop() {
     });
     checkDeath();
     r.hurt = Math.max(0, r.hurt - dt * 2);
+    stepCritters(r.critters, dt, { x: p.x, y: p.y, z: p.z, len, sprinting: p.sprinting || (p.flying && p.speed > 6), alive: p.alive });
 
     // ---------- camera ----------
     const dist = (2.6 + len * 1.7) * r.input.camZoom * (p.flying ? 1.25 : 1);
@@ -349,14 +368,17 @@ export function GameLoop() {
       hudAcc.current = 0;
       const v = r.vitals;
       const prey = nearestPrey(), rem = nearestRemote();
-      const canAttack = (!!prey.bot && prey.d < reach) || (!!rem.id && rem.d < reach + 1);
+      const crit = hunter ? critterNear() : null;
+      const critInReach = !!crit?.critter && crit.d < reach;
+      const canAttack = (!!prey.bot && prey.d < reach) || (!!rem.id && rem.d < reach + 1) || critInReach;
       const low = !p.flying || altitude() <= 2;
-      const canEat = low && (spec.diet === "herbivore" ? nearestBush() < reach + 1 : (() => { const c = nearestCarcass(); return !!c.bot && c.d < reach; })());
+      const carcassNear = spec.diet === "carnivore" && (() => { const c = nearestCarcass(); return !!c.bot && c.d < reach; })();
+      const canEat = low && (spec.diet === "herbivore" ? nearestBush() < reach + 1 : carcassNear || critInReach);
       hud.set({
         health: v.health, maxHealth: v.maxHealth, hunger: v.hunger, thirst: v.thirst, energy: v.energy, growth: v.growth,
         biome: inRiver(p.x, p.z) ? "Rio" : BIOME_NAMES[biomeAt(p.x, p.z)],
         callReady: r.callCd <= 0, canAttack, canEat, canDrink: waterNear(), sleeping: p.sleeping,
-        eatLabel: spec.diet === "herbivore" ? "Comer" : "Comer carne",
+        eatLabel: spec.diet === "herbivore" ? "Comer" : !carcassNear && critInReach && crit?.critter ? `Comer ${CRITTER_INFO[crit.critter.kind].label}` : "Comer carne",
         flying: p.flying, altitude: p.flying ? Math.round(altitude()) : 0,
       });
     }

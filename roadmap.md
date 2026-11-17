@@ -5,3 +5,4 @@
 - [x] Flying and swimming cost energy
 - [x] Textures: ground, water, trees/rocks, dinosaur skin
 - [x] Rivers flowing through the land into the sea
+- [x] Small non-playable insects, birds and lizards that small predators can eat

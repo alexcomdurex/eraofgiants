@@ -6,10 +6,12 @@ import { audio } from "./audio/engine";
 import { Multiplayer } from "./net/Multiplayer";
 import { setRuntime, rt, type Action, type Runtime } from "./runtime";
 import { Bots, PlayerAvatar } from "./scene/Actors";
+import { Critters } from "./scene/Critters";
 import { GameLoop } from "./scene/GameLoop";
 import { Fish, Vegetation } from "./scene/Vegetation";
 import { Atmosphere, Terrain, Water } from "./scene/World";
 import { aquatic, createBots } from "./sim/bots";
+import { createCritters } from "./sim/critters";
 import { maxHealth } from "./sim/growth";
 import { freshVitals } from "./sim/survival";
 import { PropGrid, generateProps, heightAt, spawnPoint } from "./sim/world";
@@ -49,7 +51,7 @@ export function Game({
       player: { x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, heading: 0, speed: 0, swimming: false, sleeping: false, attackAnim: 0, roarAnim: 0, alive: true, sprinting: false, flying: false, landing: false, vy: 0, takeoff: 0 },
       vitals: freshVitals(maxHealth(spec, growth), growth),
       input: { jx: 0, jy: 0, keys: new Set(), sprintHeld: false, flyUp: false, flyDown: false, camYaw: 0, camPitch: 0.35, camZoom: 1 },
-      actions: [], bots: createBots(Math.floor(Math.random() * 1e6)),
+      actions: [], bots: createBots(Math.floor(Math.random() * 1e6)), critters: createCritters(sp.x, sp.z),
       props: w.props, grid: w.grid, bushes: [], remotes: new Map(), hurt: 0, actionCd: 0, sendHit: null,
       sendCall: null, callCd: 0, remoteCalls: new Map(),
     };
@@ -169,6 +171,7 @@ export function Game({
           <Water />
           <Vegetation />
           <Fish />
+          <Critters />
           <PlayerAvatar />
           <Bots />
           <Multiplayer />
