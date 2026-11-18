@@ -24,7 +24,8 @@ function Line({ l }: { l: ChatLine }) {
 function ChatFeed({ lines }: { lines: ChatLine[] }) {
   const [now, setNow] = useState(() => Date.now());
   const recent = lines.filter((l) => now - l.at < FEED_MS).slice(-4);
-  const any = recent.length > 0 || (lines.length > 0 && Date.now() - lines[lines.length - 1].at < FEED_MS);
+  const lastAt = lines[lines.length - 1]?.at ?? 0;
+  const any = recent.length > 0 || Date.now() - lastAt < FEED_MS;
   useEffect(() => {
     if (!any) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
