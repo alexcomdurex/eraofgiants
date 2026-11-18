@@ -40,6 +40,9 @@ export type Runtime = {
   callCd: number;
   /** latest call heard from each remote player (performance.now() ms) */
   remoteCalls: Map<string, { kind: CallKind; at: number }>;
+  sendChat: ((text: string) => void) | null;
+  /** latest chat message from each remote player (performance.now() ms) */
+  remoteChats: Map<string, { text: string; at: number }>;
 };
 
 let current: Runtime | null = null;

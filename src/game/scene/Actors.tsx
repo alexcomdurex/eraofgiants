@@ -6,12 +6,19 @@ import type { Bot } from "../sim/bots";
 import { bodyLength } from "../sim/growth";
 import { DinoModel, newMotion } from "./DinoModel";
 import { CallBubble } from "../ui/CallBubble";
+import { ChatBubble } from "../ui/ChatBubble";
 import { useHud } from "../store";
 
 function MyCallBubble({ height }: { height: number }) {
   const call = useHud((s) => s.myCall);
   if (!call) return null;
   return <CallBubble key={call.id} kind={call.kind} y={height} onDone={() => useHud.getState().set({ myCall: null })} />;
+}
+
+function MyChatBubble({ height }: { height: number }) {
+  const msg = useHud((s) => s.myChat);
+  if (!msg) return null;
+  return <ChatBubble key={msg.id} text={msg.text} y={height} onDone={() => useHud.getState().set({ myChat: null })} />;
 }
 
 export function PlayerAvatar() {
@@ -37,6 +44,7 @@ export function PlayerAvatar() {
     <group ref={ref}>
       <DinoModel spec={r.spec} motion={motion} />
       <MyCallBubble height={1 + r.spec.length * 0.45} />
+      <MyChatBubble height={2.2 + r.spec.length * 0.45} />
     </group>
   );
 }

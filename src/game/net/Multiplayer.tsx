@@ -14,6 +14,8 @@ import { audio } from "../audio/engine";
 import { reactToCall } from "../sim/bots";
 import { CALL_NAMES, isCallKind, type CallKind } from "../sim/calls";
 import { CallBubble } from "../ui/CallBubble";
+import { ChatBubble } from "../ui/ChatBubble";
+import { cleanChat } from "../sim/chat";
 import { useHud } from "../store";
 
 export const WORLD_CHANNEL = "eog:world-1";
@@ -32,6 +34,7 @@ export function Multiplayer() {
   useEffect(() => {
     const r = rt();
     const name = r.username;
+    const chatTimes = new Map<string, number[]>();
     const channel = supabase.channel(WORLD_CHANNEL, {
       config: { broadcast: { self: false }, presence: { key: playerId } },
     });
@@ -71,6 +74,20 @@ export function Multiplayer() {
         reactToCall(r.bots, { kind: c.kind, x: s.x, z: s.z, len, speciesId: sp.id, diet: sp.diet });
         if (d < 120) useHud.getState().push(`${s.name} rugiu: ${CALL_NAMES[c.kind]}`);
       })
+      .on("broadcast", { event: "chat" }, ({ payload }) => {
+        const c = payload as { from: string; name?: unknown; text?: unknown };
+        if (c.from === playerId || !rosterIds.current.has(c.from)) return;
+        const text = cleanChat(c.text);
+        if (!text) return;
+        // drop spam from a sender that ignores the send limit
+        const now = Date.now();
+        const times = (chatTimes.get(c.from) ?? []).filter((t) => now - t < 10_000);
+        if (times.length >= 6) return;
+        chatTimes.set(c.from, [...times, now]);
+        const who = r.remotes.get(c.from)?.name ?? cleanChat(c.name)?.slice(0, 20) ?? "Jogador";
+        r.remoteChats.set(c.from, { text, at: performance.now() });
+        useHud.getState().pushChat({ name: who, text, mine: false });
+      })
       .on("presence", { event: "sync" }, () => {
         const ids = Object.keys(channel.presenceState());
         rosterIds.current = new Set(ids.filter((id) => id !== playerId));
@@ -89,9 +106,13 @@ export function Multiplayer() {
     r.sendCall = (kind) => {
       channel.send({ type: "broadcast", event: "call", payload: { from: playerId, kind } });
     };
+    r.sendChat = (text) => {
+      channel.send({ type: "broadcast", event: "chat", payload: { from: playerId, name, text } });
+    };
     return () => {
       r.sendHit = null;
       r.sendCall = null;
+      r.sendChat = null;
       channelRef.current = null;
       supabase.removeChannel(channel);
     };
@@ -136,6 +157,8 @@ function RemoteDino({ id, sp }: { id: string; sp: string }) {
   const [label, setLabel] = useState("");
   const [call, setCall] = useState<{ kind: CallKind; at: number } | null>(null);
   const seenCall = useRef(0);
+  const [chat, setChat] = useState<{ text: string; at: number } | null>(null);
+  const seenChat = useRef(0);
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     const g = ref.current;
@@ -166,6 +189,11 @@ function RemoteDino({ id, sp }: { id: string; sp: string }) {
       motion.roar = 1;
       setCall(c);
     }
+    const ch = rt().remoteChats.get(id);
+    if (ch && ch.at !== seenChat.current) {
+      seenChat.current = ch.at;
+      setChat(ch);
+    }
     const want = `${s.name} · ${spec.name}`;
     if (want !== label) setLabel(want);
   });
@@ -176,6 +204,7 @@ function RemoteDino({ id, sp }: { id: string; sp: string }) {
       <Html position={[0, 1 + spec.length * 0.45, 0]} center distanceFactor={30} zIndexRange={[10, 0]}>
         <div className="player-tag">{label}</div>
       </Html>
+      {chat && <ChatBubble key={chat.at} text={chat.text} y={2.4 + spec.length * 0.45} onDone={() => setChat(null)} />}
       {call && <CallBubble key={call.at} kind={call.kind} y={1.9 + spec.length * 0.45} onDone={() => setCall(null)} />}
     </group>
   );

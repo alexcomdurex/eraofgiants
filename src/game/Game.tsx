@@ -16,6 +16,7 @@ import { maxHealth } from "./sim/growth";
 import { freshVitals } from "./sim/survival";
 import { PropGrid, generateProps, heightAt, spawnPoint } from "./sim/world";
 import { useHud } from "./store";
+import { ChatPanel } from "./ui/Chat";
 import { ActionButtons, CallButtons, Joystick } from "./ui/Controls";
 import { Hud } from "./ui/Hud";
 
@@ -53,12 +54,12 @@ export function Game({
       input: { jx: 0, jy: 0, keys: new Set(), sprintHeld: false, flyUp: false, flyDown: false, camYaw: 0, camPitch: 0.35, camZoom: 1 },
       actions: [], bots: createBots(Math.floor(Math.random() * 1e6)), critters: createCritters(sp.x, sp.z),
       props: w.props, grid: w.grid, bushes: [], remotes: new Map(), hurt: 0, actionCd: 0, sendHit: null,
-      sendCall: null, callCd: 0, remoteCalls: new Map(),
+      sendCall: null, callCd: 0, remoteCalls: new Map(), sendChat: null, remoteChats: new Map(),
     };
     made.current = r;
     setRuntime(r);
     if (import.meta.env.DEV) Object.assign(window, { __eog: r, __eogAudio: audio }); // dev-only debug hooks
-    useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false, myCall: null, callReady: true, flying: false, altitude: 0 });
+    useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false, myCall: null, callReady: true, flying: false, altitude: 0, chatOpen: false, chatUnread: 0, myChat: null });
     return r;
     // a fresh life per mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,6 +72,15 @@ export function Game({
   // keyboard
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      // typing in the chat must not move or act
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if ((e.code === "Enter" || e.code === "NumpadEnter") && !useHud.getState().dead) {
+        e.preventDefault();
+        runtime.input.keys.clear();
+        useHud.getState().set({ chatOpen: true, chatUnread: 0 });
+        return;
+      }
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       runtime.input.keys.add(e.code);
@@ -184,8 +194,9 @@ export function Game({
           <Joystick />
           <ActionButtons canFly={!!spec.fly} />
           <CallButtons />
+          <ChatPanel />
           <div className="key-hints">
-            WASD mover · Shift correr · Espaço atacar · E comer · Q beber · X dormir · 1–4 rugidos
+            WASD mover · Shift correr · Espaço atacar · E comer · Q beber · X dormir · 1–4 rugidos · Enter conversar
             {spec.fly ? " · V voar/pousar · R subir · C descer" : ""} · arraste para girar a câmera
           </div>
         </>

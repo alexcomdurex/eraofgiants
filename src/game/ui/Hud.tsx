@@ -1,4 +1,4 @@
-import { Coins, Heart, Drumstick, Droplet, Zap, Users, LogOut, Sprout, Volume2, VolumeX } from "lucide-react";
+import { MessageCircle, Coins, Heart, Drumstick, Droplet, Zap, Users, LogOut, Sprout, Volume2, VolumeX } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { audio } from "../audio/engine";
 import { stageName } from "../sim/growth";
@@ -35,6 +35,17 @@ export function Hud({ dinoName, onExit }: { dinoName: string; onExit: () => void
       <div className="hud-top-right">
         <div className="hud-chip"><Coins className="size-4" /> {h.coins}</div>
         <div className="hud-chip"><Users className="size-4" /> {h.players}</div>
+        {!h.dead && (
+          <button
+            className="hud-chip hud-chip--button"
+            onClick={() => h.set({ chatOpen: !h.chatOpen, chatUnread: 0 })}
+            aria-label={h.chatUnread ? `Abrir chat (${h.chatUnread} novas)` : "Abrir chat"}
+            aria-pressed={h.chatOpen}
+          >
+            <MessageCircle className="size-4" /> Chat
+            {h.chatUnread > 0 && <span className="chat-badge">{Math.min(h.chatUnread, 9)}{h.chatUnread > 9 ? "+" : ""}</span>}
+          </button>
+        )}
         <SoundToggle />
         <button className="hud-chip hud-chip--button" onClick={onExit} aria-label="Voltar ao menu">
           <LogOut className="size-4" /> Menu
