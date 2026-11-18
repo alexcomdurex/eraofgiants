@@ -18,7 +18,10 @@ const RING = 50;
 const OFFS: [number, number][] = [[0, 0]];
 for (let i = 0; i < 8; i++) OFFS.push([Math.sin((i / 8) * Math.PI * 2) * RING, Math.cos((i / 8) * Math.PI * 2) * RING]);
 
-export function soundscape(x: number, z: number, swimming: boolean): Mix {
+/** Height (m) above ground at which ground sounds have faded out and wind dominates. */
+export const SKY_HEIGHT = 35;
+
+export function soundscape(x: number, z: number, swimming: boolean, altitude = 0): Mix {
   const m: Mix = { wind: 0, surf: 0, insects: 0, birds: 0, gulls: 0, underwater: swimming ? 1 : 0 };
   let water = 0;
   for (const [dx, dz] of OFFS) {
@@ -30,5 +33,13 @@ export function soundscape(x: number, z: number, swimming: boolean): Mix {
   m.wind /= n; m.surf /= n; m.insects /= n; m.birds /= n; m.gulls /= n;
   // lakes inland lap softly
   m.surf = Math.max(m.surf, (water / n) * 0.55);
+  // flying: the ground fades away and the wind takes over
+  const k = Math.max(0, Math.min(1, altitude / SKY_HEIGHT));
+  if (k > 0) {
+    m.insects *= 1 - k;
+    m.birds *= 1 - 0.6 * k;
+    m.surf *= 1 - 0.7 * k;
+    m.wind += (1 - m.wind) * 0.8 * k;
+  }
   return m;
 }

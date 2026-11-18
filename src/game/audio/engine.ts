@@ -3,12 +3,13 @@
 import type { DinoSpec } from "../data/dinos";
 import type { CallKind } from "../sim/calls";
 import type { Mix } from "../sim/soundscape";
+import { spatial, type Ear, type Pos } from "./spatial";
 import { callShape, voiceFor, type Voice } from "./voices";
 
 const MUTE_KEY = "eog:muted";
 const MAX_VOICES = 10;
 
-type Pos = { x: number; y: number; z: number };
+type Placed = { pos: Pos; ref: number; pan: StereoPannerNode; dist: GainNode };
 
 class AudioEngine {
   ctx: AudioContext | null = null;
@@ -21,6 +22,8 @@ class AudioEngine {
   private curves = new Map<number, Float32Array<ArrayBuffer>>();
   private live = 0;
   private ambience: Ambience | null = null;
+  private ear: Ear = { x: 0, y: 0, z: 0, yaw: 0 };
+  private placed = new Set<Placed>();
   muted = typeof localStorage !== "undefined" && localStorage.getItem(MUTE_KEY) === "1";
 
   private ensure(): AudioContext | null {
@@ -62,20 +65,20 @@ class AudioEngine {
     if (!m) this.unlock();
   }
 
+  /** Moves the ear (player's head, facing the camera direction) and re-places every live call. */
   setListener(x: number, y: number, z: number, yaw: number) {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const l = ctx.listener;
-    const fx = Math.sin(yaw), fz = Math.cos(yaw);
-    if (l.positionX) {
-      const t = ctx.currentTime;
-      l.positionX.setValueAtTime(x, t); l.positionY.setValueAtTime(y, t); l.positionZ.setValueAtTime(z, t);
-      l.forwardX.setValueAtTime(fx, t); l.forwardY.setValueAtTime(0, t); l.forwardZ.setValueAtTime(fz, t);
-      l.upX.setValueAtTime(0, t); l.upY.setValueAtTime(1, t); l.upZ.setValueAtTime(0, t);
-    } else {
-      l.setPosition(x, y, z);
-      l.setOrientation(fx, 0, fz, 0, 1, 0);
-    }
+    if (![x, y, z, yaw].every(Number.isFinite)) return;
+    this.ear = { x, y, z, yaw };
+    if (!this.ctx) return;
+    for (const p of this.placed) this.place(p, false);
+  }
+
+  private place(p: Placed, now: boolean) {
+    const { pan, gain } = spatial(this.ear, p.pos, p.ref);
+    if (now || !this.ctx) { p.pan.pan.value = pan; p.dist.gain.value = gain; return; }
+    const t = this.ctx.currentTime;
+    p.pan.pan.setTargetAtTime(pan, t, 0.06);
+    p.dist.gain.setTargetAtTime(gain, t, 0.06);
   }
 
   /** Underwater muffling of the whole ambience bed. */
@@ -105,13 +108,12 @@ class AudioEngine {
     const sizeLoud = Math.min(1, 0.45 + len / 18);
     const out = ctx.createGain();
     out.gain.value = shape.loud * sizeLoud * (pos ? 1 : 0.75);
+    let placed: Placed | null = null;
     if (pos) {
-      const pan = new PannerNode(ctx, {
-        panningModel: "equalpower", distanceModel: "inverse",
-        refDistance: 8 + len * 3, maxDistance: 600, rolloffFactor: 1.15,
-        positionX: pos.x, positionY: pos.y, positionZ: pos.z,
-      });
-      out.connect(pan).connect(this.sfx);
+      placed = { pos: { ...pos }, ref: 8 + len * 3, pan: ctx.createStereoPanner(), dist: ctx.createGain() };
+      this.place(placed, true);
+      out.connect(placed.dist).connect(placed.pan).connect(this.sfx);
+      this.placed.add(placed);
     } else out.connect(this.sfx);
 
     const growl = Math.max(0, Math.min(1, voice.growl + shape.growlAdd));
@@ -126,7 +128,11 @@ class AudioEngine {
       const jitter = 1 + (Math.random() - 0.5) * 0.06;
       this.syllable(ctx, voice, out, t, te, s.p0 * jitter, s.p1 * jitter, s.gain, s.attack, shape.noiseMul, growl, curve);
     }
-    setTimeout(() => { out.disconnect(); this.live--; }, (end - ctx.currentTime + 0.4) * 1000);
+    setTimeout(() => {
+      out.disconnect();
+      if (placed) { placed.dist.disconnect(); placed.pan.disconnect(); this.placed.delete(placed); }
+      this.live--;
+    }, (end - ctx.currentTime + 0.4) * 1000);
   }
 
   private syllable(

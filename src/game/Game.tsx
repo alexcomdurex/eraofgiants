@@ -57,7 +57,7 @@ export function Game({
     };
     made.current = r;
     setRuntime(r);
-    if (import.meta.env.DEV) (window as unknown as { __eog: Runtime }).__eog = r; // dev-only debug hook
+    if (import.meta.env.DEV) Object.assign(window, { __eog: r, __eogAudio: audio }); // dev-only debug hooks
     useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false, myCall: null, callReady: true, flying: false, altitude: 0 });
     return r;
     // a fresh life per mount

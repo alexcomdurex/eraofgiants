@@ -358,7 +358,7 @@ export function GameLoop() {
     audio.setListener(p.x, headY, p.z, yaw);
     ambAcc.current += dt;
     if (ambAcc.current > 0.5) {
-      audio.updateAmbience(soundscape(p.x, p.z, p.swimming && !p.flying), p.sleeping, ambAcc.current);
+      audio.updateAmbience(soundscape(p.x, p.z, p.swimming && !p.flying, p.flying ? altitude() : 0), p.sleeping, ambAcc.current);
       ambAcc.current = 0;
     }
 
