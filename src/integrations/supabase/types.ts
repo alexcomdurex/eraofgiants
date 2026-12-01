@@ -18,16 +18,17 @@ export type Database = {
         Row: {
           coins: number
           created_at: string
-          growth: Json
+          growth: NonNullable<Json>
           id: string
           last_claim_at: string
           owned_dinos: string[]
           username: string
         }
+        ComputedFields: never
         Insert: {
           coins?: number
           created_at?: string
-          growth?: Json
+          growth?: NonNullable<Json>
           id: string
           last_claim_at?: string
           owned_dinos?: string[]
@@ -36,11 +37,33 @@ export type Database = {
         Update: {
           coins?: number
           created_at?: string
-          growth?: Json
+          growth?: NonNullable<Json>
           id?: string
           last_claim_at?: string
           owned_dinos?: string[]
           username?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
         }
         Relationships: []
       }
@@ -54,7 +77,7 @@ export type Database = {
         Returns: {
           coins: number
           created_at: string
-          growth: Json
+          growth: NonNullable<Json>
           id: string
           last_claim_at: string
           owned_dinos: string[]
@@ -68,11 +91,11 @@ export type Database = {
         }
       }
       claim_survival_coins: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           coins: number
           created_at: string
-          growth: Json
+          growth: NonNullable<Json>
           id: string
           last_claim_at: string
           owned_dinos: string[]
@@ -86,14 +109,21 @@ export type Database = {
         }
       }
       dino_price: { Args: { p_dino: string }; Returns: number }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
       save_growth: {
         Args: { p_dino: string; p_growth: number }
         Returns: undefined
       }
-      start_survival: { Args: never; Returns: undefined }
+      start_survival: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -220,6 +250,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const
