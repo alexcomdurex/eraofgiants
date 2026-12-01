@@ -294,6 +294,43 @@
   .chat-input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
   .chat-send { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); cursor: pointer; }
   .chat-bubble { max-width: 14rem; width: max-content; padding: 0.3rem 0.65rem; border-radius: 0.9rem; background: var(--foreground); color: var(--background); font-size: 0.78rem; font-weight: 600; line-height: 1.25; text-align: center; overflow-wrap: anywhere; pointer-events: none; animation: rise 0.25s ease-out both; }
+  .chat-bubble .admin-tag { background: var(--primary); color: var(--primary-foreground); }
+
+  /* ---------- administration ---------- */
+  .admin-tag { display: inline-flex; align-items: center; padding: 0.08rem 0.35rem; border-radius: 0.3rem; background: var(--primary); color: var(--primary-foreground); font-size: 0.62rem; font-weight: 900; letter-spacing: 0.06em; line-height: 1.2; vertical-align: middle; }
+  .hud-chip--admin { border-color: var(--primary); color: var(--primary); box-shadow: var(--amber-glow); }
+  .player-tag[data-admin="true"] { color: var(--primary); border: 1px solid var(--primary); }
+  .admin-panel { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 45; width: min(28rem, 94vw); max-height: calc(100svh - 1.2rem); padding: 0.75rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.65rem; user-select: text; -webkit-user-select: text; }
+  .admin-head { display: flex; align-items: center; justify-content: space-between; color: var(--primary); font-family: var(--font-display); font-weight: 800; }
+  .admin-head > span { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .admin-head svg { width: 1.15rem; height: 1.15rem; }
+  .admin-powers { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+  .admin-action { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 2.35rem; padding: 0.4rem 0.6rem; border-radius: calc(var(--radius) - 3px); border: 1px solid var(--border); background: var(--muted); color: var(--foreground); font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+  .admin-action:hover { border-color: var(--primary); }
+  .admin-action:disabled { opacity: 0.5; cursor: wait; }
+  .admin-action[data-active="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .admin-action--danger { background: color-mix(in oklch, var(--destructive) 32%, var(--muted)); color: var(--destructive-foreground); }
+  .admin-action svg { width: 1rem; height: 1rem; flex: none; }
+  .admin-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .admin-settings label { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted-foreground); font-size: 0.72rem; font-weight: 600; }
+  .admin-settings input { width: 100%; height: 2.35rem; padding: 0 0.65rem; border: 1px solid var(--input); border-radius: calc(var(--radius) - 3px); background: var(--background); color: var(--foreground); font-size: 16px; }
+  .admin-players { display: flex; flex-direction: column; gap: 0.4rem; }
+  .admin-players h3 { display: flex; align-items: center; gap: 0.35rem; margin: 0.2rem 0; color: var(--muted-foreground); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  .admin-players h3 svg { width: 0.9rem; height: 0.9rem; }
+  .admin-target { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: calc(var(--radius) - 3px); background: var(--glass-strong); }
+  .admin-target-name { display: flex; flex-direction: column; min-width: 0; }
+  .admin-target-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; }
+  .admin-target-name small { color: var(--muted-foreground); font-size: 0.7rem; }
+  .admin-target-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; }
+  .admin-target-actions .admin-action { min-height: 2rem; width: 2rem; padding: 0; }
+  .admin-feedback { margin: 0; padding: 0.45rem 0.6rem; border-radius: calc(var(--radius) - 3px); background: var(--muted); color: var(--energy); font-size: 0.78rem; }
+  .admin-help { color: var(--muted-foreground); font-size: 0.72rem; }
+  .admin-help summary { cursor: pointer; color: var(--primary); font-weight: 700; }
+  .admin-help code { display: inline-block; margin: 0.35rem 0.25rem 0 0; padding: 0.15rem 0.35rem; border-radius: 0.25rem; background: var(--muted); color: var(--foreground); }
+  @media (max-width: 520px) {
+    .admin-panel { top: 0.35rem; right: 0.35rem; width: calc(100vw - 0.7rem); max-height: calc(100svh - 0.7rem); }
+    .admin-target { align-items: flex-start; }
+  }
 
   .death-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; background: radial-gradient(circle, oklch(0.2 0.06 25 / 70%), oklch(0.08 0.02 30 / 92%)); text-align: center; padding: 1.5rem; animation: rise 0.5s ease-out both; }
   .death-title { font-size: clamp(3rem, 12vw, 5.5rem); font-weight: 800; color: var(--health); }

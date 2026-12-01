@@ -288,7 +288,12 @@ export function GameLoop() {
 
     // ---------- death (one place for every cause) ----------
     const checkDeath = () => {
-      if (!p.alive || !isDead(r.vitals)) return;
+      if (!p.alive) return;
+      if (r.godMode) {
+        if (r.vitals.health !== r.vitals.maxHealth) r.vitals = { ...r.vitals, health: r.vitals.maxHealth };
+        return;
+      }
+      if (!isDead(r.vitals)) return;
       p.alive = false;
       p.sleeping = false;
       p.landing = false;
@@ -321,7 +326,7 @@ export function GameLoop() {
     // ---------- bots ----------
     stepBots(r.bots, dt, { x: p.x, z: p.z, y: p.y, airborne: p.flying, len, diet: spec.diet, alive: p.alive }, {
       hitPlayer: (dmg, bot) => {
-        if (!p.alive) return;
+        if (!p.alive || r.godMode) return;
         r.vitals = damage(r.vitals, dmg);
         r.hurt = 1;
         if (p.sleeping) { p.sleeping = false; hud.push("Você foi acordado por um ataque!"); }

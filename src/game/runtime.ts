@@ -10,14 +10,18 @@ import type { Prop, PropGrid } from "./sim/world";
 export type Action = "eat" | "drink" | "attack" | "sleep" | "fly" | `call:${CallKind}`;
 
 export type RemoteState = {
-  id: string; name: string; sp: string; g: number;
+  id: string; userId: string; name: string; sp: string; g: number; admin: boolean;
   x: number; y: number; z: number; ry: number; m: number; // m: 0 idle 1 walk 2 run 3 sleep 4 dead 5 flying
   hp: number;
 };
 
 export type Runtime = {
   spec: DinoSpec;
+  userId: string;
   username: string;
+  isAdmin: boolean;
+  godMode: boolean;
+  mutedUntil: number;
   player: {
     x: number; y: number; z: number; heading: number; speed: number;
     swimming: boolean; sleeping: boolean; attackAnim: number; roarAnim: number; alive: boolean; sprinting: boolean;

@@ -18,7 +18,7 @@ function MyCallBubble({ height }: { height: number }) {
 function MyChatBubble({ height }: { height: number }) {
   const msg = useHud((s) => s.myChat);
   if (!msg) return null;
-  return <ChatBubble key={msg.id} text={msg.text} y={height} onDone={() => useHud.getState().set({ myChat: null })} />;
+  return <ChatBubble key={msg.id} text={msg.text} y={height} admin={msg.admin} onDone={() => useHud.getState().set({ myChat: null })} />;
 }
 
 export function PlayerAvatar() {

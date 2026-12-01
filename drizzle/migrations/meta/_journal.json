@@ -22,6 +22,13 @@
       "when": 1794755846556,
       "tag": "0002_add_pterosaurs",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796127892074,
+      "tag": "0003_create_admin_command_system",
+      "breakpoints": true
     }
   ]
 }

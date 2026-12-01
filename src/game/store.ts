@@ -9,13 +9,14 @@ export type Hud = {
   sleeping: boolean; dead: boolean; deathReason: string;
   flying: boolean; altitude: number;
   coins: number; players: number;
+  isAdmin: boolean; adminOpen: boolean; godMode: boolean; kicked: boolean; mutedUntil: number;
   callReady: boolean; myCall: { kind: CallKind; id: number } | null;
   log: { id: number; text: string }[];
   chat: ChatLine[]; chatOpen: boolean; chatUnread: number;
-  myChat: { text: string; id: number } | null;
+  myChat: { text: string; id: number; admin: boolean } | null;
 };
 
-export type ChatLine = { id: number; name: string; text: string; mine: boolean; at: number };
+export type ChatLine = { id: number; name: string; text: string; mine: boolean; admin: boolean; at: number };
 
 let logId = 0;
 export const useHud = create<Hud & {
@@ -25,6 +26,7 @@ export const useHud = create<Hud & {
   health: 100, maxHealth: 100, hunger: 100, thirst: 100, energy: 100, growth: 0,
   biome: "", canEat: false, canDrink: false, canAttack: false, eatLabel: "Comer",
   sleeping: false, dead: false, deathReason: "", flying: false, altitude: 0, coins: 0, players: 1, log: [],
+  isAdmin: false, adminOpen: false, godMode: false, kicked: false, mutedUntil: 0,
   callReady: true, myCall: null,
   chat: [], chatOpen: false, chatUnread: 0, myChat: null,
   set: (p) => set(p),

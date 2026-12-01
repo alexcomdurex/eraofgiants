@@ -45,7 +45,9 @@ function PlayPage() {
   return (
     <Game
       spec={spec}
+      userId={profile.id}
       username={profile.username}
+      isAdmin={profile.isAdmin}
       growth={profile.growth[spec.id] ?? 0}
       coins={profile.coins}
       onExit={exit}

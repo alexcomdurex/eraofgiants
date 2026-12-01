@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchIsAdmin } from "./roles";
 
 export type Profile = {
   id: string;
@@ -7,6 +8,7 @@ export type Profile = {
   coins: number;
   owned_dinos: string[];
   growth: Record<string, number>;
+  isAdmin: boolean;
 };
 
 export const profileQuery = queryOptions({
@@ -20,6 +22,7 @@ export const profileQuery = queryOptions({
       .eq("id", auth.user.id)
       .single();
     if (error) throw error;
-    return { ...data, growth: (data.growth ?? {}) as Record<string, number> };
+    const isAdmin = await fetchIsAdmin(auth.user.id);
+    return { ...data, growth: (data.growth ?? {}) as Record<string, number>, isAdmin };
   },
 });

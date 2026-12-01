@@ -14,6 +14,34 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_commands: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          payload: NonNullable<Json>
+          target_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          payload?: NonNullable<Json>
+          target_user_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          payload?: NonNullable<Json>
+          target_user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           coins: number
@@ -72,6 +100,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_grant_coins: {
+        Args: { p_amount: number; p_target: string }
+        Returns: {
+          coins: number
+          created_at: string
+          growth: NonNullable<Json>
+          id: string
+          last_claim_at: string
+          owned_dinos: string[]
+          username: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "profiles"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_set_growth: {
+        Args: { p_dino: string; p_growth: number; p_target: string }
+        Returns: undefined
+      }
       buy_dino: {
         Args: { p_dino: string }
         Returns: {

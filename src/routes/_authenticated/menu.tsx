@@ -79,6 +79,7 @@ function MenuPage() {
         <h1 className="font-display menu-logo">Era Of Giants</h1>
         <div className="menu-header-right">
           <span className="hud-chip"><Coins className="size-4" /> {profile.coins}</span>
+          {profile.isAdmin && <span className="admin-tag">ADM</span>}
           <span className="menu-user">{profile.username}</span>
           <button className="hud-chip hud-chip--button" onClick={signOut} aria-label="Sair"><LogOut className="size-4" /></button>
         </div>

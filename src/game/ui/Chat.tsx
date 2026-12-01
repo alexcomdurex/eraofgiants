@@ -1,6 +1,7 @@
 import { Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { hasRuntime, rt } from "../runtime";
+import { runAdminSlash } from "../admin";
 import { CHAT_MAX, canSendChat, cleanChat } from "../sim/chat";
 import { useHud, type ChatLine } from "../store";
 
@@ -16,6 +17,7 @@ export function ChatPanel() {
 function Line({ l }: { l: ChatLine }) {
   return (
     <div className="chat-line" data-mine={l.mine}>
+      {l.admin && <span className="admin-tag">ADM</span>}{" "}
       <span className="chat-name">{l.mine ? "Você" : l.name}:</span> {l.text}
     </div>
   );
@@ -43,6 +45,7 @@ function ChatFeed({ lines }: { lines: ChatLine[] }) {
 function ChatBox({ lines }: { lines: ChatLine[] }) {
   const [text, setText] = useState("");
   const [hint, setHint] = useState("");
+  const [sending, setSending] = useState(false);
   const sent = useRef<number[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -56,10 +59,30 @@ function ChatBox({ lines }: { lines: ChatLine[] }) {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [lines]);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending) return;
     const clean = cleanChat(text);
     if (!clean) { close(); return; }
+    if (clean.startsWith("/")) {
+      setSending(true);
+      setHint("");
+      try {
+        const result = await runAdminSlash(clean);
+        setHint(result);
+        setText("");
+      } catch (error) {
+        setHint(error instanceof Error ? error.message : "Não foi possível executar o comando.");
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+    if (hasRuntime() && rt().mutedUntil > Date.now()) {
+      const minutes = Math.max(1, Math.ceil((rt().mutedUntil - Date.now()) / 60_000));
+      setHint(`Seu chat está silenciado por mais ${minutes} min.`);
+      return;
+    }
     const now = Date.now();
     if (!canSendChat(sent.current, now)) { setHint("Calma! Espere um pouco antes de mandar outra mensagem."); return; }
     const send = hasRuntime() ? rt().sendChat : null;
@@ -67,8 +90,8 @@ function ChatBox({ lines }: { lines: ChatLine[] }) {
     sent.current = [...sent.current.filter((t) => now - t < 10_000), now];
     send(clean);
     const hud = useHud.getState();
-    hud.pushChat({ name: rt().username, text: clean, mine: true });
-    hud.set({ myChat: { text: clean, id: now } });
+    hud.pushChat({ name: rt().username, text: clean, mine: true, admin: rt().isAdmin });
+    hud.set({ myChat: { text: clean, id: now, admin: rt().isAdmin } });
     setText("");
     setHint("");
     close();
@@ -99,7 +122,7 @@ function ChatBox({ lines }: { lines: ChatLine[] }) {
           enterKeyHint="send"
           autoComplete="off"
         />
-        <button type="submit" className="chat-send" aria-label="Enviar mensagem"><Send className="size-4" /></button>
+        <button type="submit" className="chat-send" aria-label="Enviar mensagem" disabled={sending}><Send className="size-4" /></button>
       </form>
     </div>
   );

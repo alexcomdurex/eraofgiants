@@ -16,6 +16,8 @@ import { CALL_NAMES, isCallKind, type CallKind } from "../sim/calls";
 import { CallBubble } from "../ui/CallBubble";
 import { ChatBubble } from "../ui/ChatBubble";
 import { cleanChat } from "../sim/chat";
+import { parseAdminCommand } from "../sim/admin";
+import { applyAdminCommand } from "../admin";
 import { useHud } from "../store";
 
 export const WORLD_CHANNEL = "eog:world-1";
@@ -55,7 +57,7 @@ export function Multiplayer() {
         const h = payload as { from: string; name: string; target: string; dmg: number };
         if (h.target !== playerId) return;
         const rr = rt();
-        if (!rr.player.alive) return;
+        if (!rr.player.alive || rr.godMode) return;
         rr.vitals = damage(rr.vitals, h.dmg);
         rr.hurt = 1;
         rr.player.sleeping = false;
@@ -86,7 +88,7 @@ export function Multiplayer() {
         chatTimes.set(c.from, [...times, now]);
         const who = r.remotes.get(c.from)?.name ?? cleanChat(c.name)?.slice(0, 20) ?? "Jogador";
         r.remoteChats.set(c.from, { text, at: performance.now() });
-        useHud.getState().pushChat({ name: who, text, mine: false });
+        useHud.getState().pushChat({ name: who, text, mine: false, admin: r.remotes.get(c.from)?.admin ?? false });
       })
       .on("presence", { event: "sync" }, () => {
         const ids = Object.keys(channel.presenceState());
@@ -99,6 +101,39 @@ export function Multiplayer() {
         console.log("[net] channel:", status);
         if (status === "SUBSCRIBED") channel.track({ name });
       });
+
+    // Private, per-account doorbell. The row itself is read under RLS after each ring,
+    // so a forged broadcast cannot grant admin powers or inject a payload.
+    const seenCommands = new Set<string>();
+    const commandsAfter = new Date(Date.now() - 2000).toISOString();
+    let fetchingCommands = false;
+    let commandFetchQueued = false;
+    const fetchCommands = async () => {
+      if (fetchingCommands) { commandFetchQueued = true; return; }
+      fetchingCommands = true;
+      const { data, error } = await supabase
+        .from("admin_commands")
+        .select("id, action, payload")
+        .eq("target_user_id", r.userId)
+        .gte("created_at", commandsAfter)
+        .order("created_at", { ascending: true })
+        .limit(50);
+      if (!error) {
+        for (const row of data ?? []) {
+          if (seenCommands.has(row.id)) continue;
+          seenCommands.add(row.id);
+          const command = parseAdminCommand(row);
+          if (command) applyAdminCommand(command);
+        }
+      }
+      fetchingCommands = false;
+      if (commandFetchQueued) { commandFetchQueued = false; void fetchCommands(); }
+    };
+    const adminChannel = supabase
+      .channel(`eog:admin:${r.userId}`, { config: { private: true } })
+      .on("broadcast", { event: "admin_command" }, () => { void fetchCommands(); })
+      .subscribe((status) => { if (status === "SUBSCRIBED") void fetchCommands(); });
+
     channelRef.current = channel;
     r.sendHit = (target, dmg) => {
       channel.send({ type: "broadcast", event: "hit", payload: { from: playerId, name, target, dmg } });
@@ -115,6 +150,7 @@ export function Multiplayer() {
       r.sendChat = null;
       channelRef.current = null;
       supabase.removeChannel(channel);
+      supabase.removeChannel(adminChannel);
     };
   }, []);
 
@@ -134,7 +170,7 @@ export function Multiplayer() {
     if (!moved && clock.elapsedTime - l.at < 1) return;
     last.current = { x, z, ry, m, at: clock.elapsedTime };
     const payload: RemoteState = {
-      id: playerId, name: r.username, sp: r.spec.id, g: Math.round(r.vitals.growth * 1000) / 1000,
+      id: playerId, userId: r.userId, name: r.username, sp: r.spec.id, admin: r.isAdmin, g: Math.round(r.vitals.growth * 1000) / 1000,
       x, y: Math.round(p.y * 100) / 100, z, ry, m, hp: Math.round(r.vitals.health),
     };
     channel.send({ type: "broadcast", event: "state", payload });
@@ -194,17 +230,18 @@ function RemoteDino({ id, sp }: { id: string; sp: string }) {
       seenChat.current = ch.at;
       setChat(ch);
     }
-    const want = `${s.name} · ${spec.name}`;
+    const want = `${s.admin ? "[ADM] " : ""}${s.name} · ${spec.name}`;
     if (want !== label) setLabel(want);
   });
+  const isAdmin = rt().remotes.get(id)?.admin ?? false;
   if (!spec) return null;
   return (
     <group ref={ref} visible={false}>
       <DinoModel spec={spec} motion={motion} />
       <Html position={[0, 1 + spec.length * 0.45, 0]} center distanceFactor={30} zIndexRange={[10, 0]}>
-        <div className="player-tag">{label}</div>
+        <div className="player-tag" data-admin={isAdmin}>{label}</div>
       </Html>
-      {chat && <ChatBubble key={chat.at} text={chat.text} y={2.4 + spec.length * 0.45} onDone={() => setChat(null)} />}
+      {chat && <ChatBubble key={chat.at} text={chat.text} y={2.4 + spec.length * 0.45} admin={isAdmin} onDone={() => setChat(null)} />}
       {call && <CallBubble key={call.at} kind={call.kind} y={1.9 + spec.length * 0.45} onDone={() => setCall(null)} />}
     </group>
   );

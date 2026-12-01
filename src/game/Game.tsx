@@ -17,6 +17,7 @@ import { freshVitals } from "./sim/survival";
 import { PropGrid, generateProps, heightAt, spawnPoint } from "./sim/world";
 import { useHud } from "./store";
 import { ChatPanel } from "./ui/Chat";
+import { AdminPanel } from "./ui/AdminPanel";
 import { ActionButtons, CallButtons, Joystick } from "./ui/Controls";
 import { Hud } from "./ui/Hud";
 
@@ -35,9 +36,9 @@ const KEY_ACTIONS: Record<string, Action> = {
 };
 
 export function Game({
-  spec, username, growth, coins, onExit, onCoins, onDeath,
+  spec, userId, username, isAdmin, growth, coins, onExit, onCoins, onDeath,
 }: {
-  spec: DinoSpec; username: string; growth: number; coins: number;
+  spec: DinoSpec; userId: string; username: string; isAdmin: boolean; growth: number; coins: number;
   onExit: () => void; onCoins: (c: number) => void; onDeath: () => void;
 }) {
   // React may run this factory twice (dev double-invoke); keep one runtime so the keyboard,
@@ -48,7 +49,7 @@ export function Game({
     const w = world();
     const sp = spawnPoint(Math.floor(Math.random() * 1e9), spec.diet, aquatic(spec));
     const r: Runtime = {
-      spec, username,
+      spec, userId, username, isAdmin, godMode: false, mutedUntil: 0,
       player: { x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, heading: 0, speed: 0, swimming: false, sleeping: false, attackAnim: 0, roarAnim: 0, alive: true, sprinting: false, flying: false, landing: false, vy: 0, takeoff: 0 },
       vitals: freshVitals(maxHealth(spec, growth), growth),
       input: { jx: 0, jy: 0, keys: new Set(), sprintHeld: false, flyUp: false, flyDown: false, camYaw: 0, camPitch: 0.35, camZoom: 1 },
@@ -59,13 +60,14 @@ export function Game({
     made.current = r;
     setRuntime(r);
     if (import.meta.env.DEV) Object.assign(window, { __eog: r, __eogAudio: audio }); // dev-only debug hooks
-    useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false, myCall: null, callReady: true, flying: false, altitude: 0, chatOpen: false, chatUnread: 0, myChat: null });
+    useHud.setState({ dead: false, deathReason: "", log: [], coins, sleeping: false, myCall: null, callReady: true, flying: false, altitude: 0, chat: [], chatOpen: false, chatUnread: 0, myChat: null, isAdmin, adminOpen: false, godMode: false, kicked: false, mutedUntil: 0 });
     return r;
     // a fresh life per mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const dead = useHud((s) => s.dead);
+  const kicked = useHud((s) => s.kicked);
   const reason = useHud((s) => s.deathReason);
   const hurtRef = useRef<HTMLDivElement>(null);
 
@@ -75,7 +77,7 @@ export function Game({
       // typing in the chat must not move or act
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if ((e.code === "Enter" || e.code === "NumpadEnter") && !useHud.getState().dead) {
+      if ((e.code === "Enter" || e.code === "NumpadEnter") && !useHud.getState().dead && !useHud.getState().kicked) {
         e.preventDefault();
         runtime.input.keys.clear();
         useHud.getState().set({ chatOpen: true, chatUnread: 0 });
@@ -189,19 +191,28 @@ export function Game({
       </div>
       <div ref={hurtRef} className="hurt-flash" />
       <Hud dinoName={spec.name} onExit={onExit} />
-      {!dead && (
+      {!dead && !kicked && (
         <>
           <Joystick />
           <ActionButtons canFly={!!spec.fly} />
           <CallButtons />
           <ChatPanel />
+          <AdminPanel />
           <div className="key-hints">
             WASD mover · Shift correr · Espaço atacar · E comer · Q beber · X dormir · 1–4 rugidos · Enter conversar
             {spec.fly ? " · V voar/pousar · R subir · C descer" : ""} · arraste para girar a câmera
           </div>
         </>
       )}
-      {dead && (
+      {kicked && (
+        <div className="death-screen">
+          <h2 className="font-display death-title">Removido</h2>
+          <p className="death-reason">Um ADM removeu você deste mundo.</p>
+          <p className="death-sub">Você pode voltar ao menu e entrar novamente depois.</p>
+          <button className="menu-cta" onClick={onExit}>Voltar ao menu</button>
+        </div>
+      )}
+      {dead && !kicked && (
         <div className="death-screen">
           <h2 className="font-display death-title">Extinto</h2>
           <p className="death-reason">{reason}</p>
