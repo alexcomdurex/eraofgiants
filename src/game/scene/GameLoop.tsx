@@ -10,6 +10,7 @@ import { aquatic, hitBot, reactToCall, stepBots } from "../sim/bots";
 import { CRITTER_INFO, canHuntCritters, catchCritter, nearestCritter, stepCritters } from "../sim/critters";
 import { CALL_COOLDOWN, type CallKind } from "../sim/calls";
 import { MAX_ALTITUDE, TAKEOFF_COST, TAKEOFF_TIME, airSpeed, canTakeOff, verticalSpeed } from "../sim/flight";
+import { clockLabel, timeOfDay } from "../sim/daynight";
 import { soundscape } from "../sim/soundscape";
 import { attackDamage, bodyLength, maxHealth, stageName } from "../sim/growth";
 import { canSprint, damage, drink, eat, isDead, spendEnergy, stepVitals } from "../sim/survival";
@@ -381,7 +382,7 @@ export function GameLoop() {
       const canEat = low && (spec.diet === "herbivore" ? nearestBush() < reach + 1 : carcassNear || critInReach);
       hud.set({
         health: v.health, maxHealth: v.maxHealth, hunger: v.hunger, thirst: v.thirst, energy: v.energy, growth: v.growth,
-        biome: inRiver(p.x, p.z) ? "Rio" : BIOME_NAMES[biomeAt(p.x, p.z)],
+        biome: `${inRiver(p.x, p.z) ? "Rio" : BIOME_NAMES[biomeAt(p.x, p.z)]} · ${clockLabel(timeOfDay(Date.now()))}`,
         callReady: r.callCd <= 0, canAttack, canEat, canDrink: waterNear(), sleeping: p.sleeping,
         eatLabel: spec.diet === "herbivore" ? "Comer" : !carcassNear && critInReach && crit?.critter ? `Comer ${CRITTER_INFO[crit.critter.kind].label}` : "Comer carne",
         flying: p.flying, altitude: p.flying ? Math.round(altitude()) : 0,

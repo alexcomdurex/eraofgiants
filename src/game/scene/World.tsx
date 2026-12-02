@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { WORLD_HALF, biomeAt, fbm, heightAt, valueNoise, type Biome } from "../sim/world";
+import { NIGHT_MIN_LIGHT, daylight, dusk, sunDirection, timeOfDay } from "../sim/daynight";
 import { groundTexture, tiled, waterNormals } from "./textures";
 
 const GROUND_TILE_M = 4.5; // metres per repeat of the ground grain
@@ -75,13 +76,40 @@ export function Water() {
   );
 }
 
+const DAY_BG = new THREE.Color("#cfe0e6"), NIGHT_BG = new THREE.Color("#0d1626"), DUSK_BG = new THREE.Color("#e8a274");
+const DAY_FOG = new THREE.Color("#cdd9d4"), NIGHT_FOG = new THREE.Color("#121c2c"), DUSK_FOG = new THREE.Color("#d9a07c");
+const SUN_COL = new THREE.Color("#ffe7c2"), DUSK_SUN = new THREE.Color("#ff9a5a"), MOON_COL = new THREE.Color("#9fb8ff");
+const SKY_DAY = new THREE.Color("#fff4dc"), SKY_NIGHT = new THREE.Color("#5a6f9e");
+const sunDir = new THREE.Vector3();
+
 export function Atmosphere() {
+  const scene = useThree((s) => s.scene);
+  const sky = useRef<THREE.Mesh>(null);
+  const hemi = useRef<THREE.HemisphereLight>(null);
+  const bg = useMemo(() => new THREE.Color("#cfe0e6"), []);
+  const fogRef = useRef<THREE.Fog>(null);
+  useFrame(() => {
+    const t = timeOfDay(Date.now());
+    const d = daylight(t), k = dusk(t);
+    const [x, y, z] = sunDirection(t);
+    sunDir.set(x, y, z);
+    bg.copy(NIGHT_BG).lerp(DAY_BG, d).lerp(DUSK_BG, k * 0.45);
+    scene.background = bg;
+    if (fogRef.current) fogRef.current.color.copy(NIGHT_FOG).lerp(DAY_FOG, d).lerp(DUSK_FOG, k * 0.4);
+    const m = sky.current?.material as THREE.ShaderMaterial | undefined;
+    if (m?.uniforms["sunPosition"]) (m.uniforms["sunPosition"].value as THREE.Vector3).set(x * 4000, y * 4000, z * 4000);
+    if (sky.current) sky.current.visible = y > -0.15;
+    if (hemi.current) {
+      hemi.current.intensity = NIGHT_MIN_LIGHT + (0.9 - NIGHT_MIN_LIGHT) * d;
+      hemi.current.color.copy(SKY_NIGHT).lerp(SKY_DAY, d);
+    }
+    scene.environmentIntensity = 0.35 + 0.65 * d;
+  });
   return (
     <>
-      <color attach="background" args={["#cfe0e6"]} />
-      <fog attach="fog" args={["#cdd9d4", 160, 560]} />
-      <Sky distance={4500} sunPosition={[300, 160, -200]} turbidity={6} rayleigh={1.2} mieCoefficient={0.006} />
-      <hemisphereLight args={["#fff4dc", "#6b5a3a", 0.9]} />
+      <fog ref={fogRef} attach="fog" args={["#cdd9d4", 160, 560]} />
+      <Sky ref={sky as never} distance={4500} sunPosition={[300, 160, -200]} turbidity={6} rayleigh={1.2} mieCoefficient={0.006} />
+      <hemisphereLight ref={hemi} args={["#fff4dc", "#6b5a3a", 0.9]} />
       <Sun />
       <Environment resolution={64}>
         <Lightformer intensity={1.6} position={[0, 5, 0]} scale={[10, 10, 1]} rotation-x={Math.PI / 2} />
@@ -92,7 +120,6 @@ export function Atmosphere() {
   );
 }
 
-const SUN_DIR = new THREE.Vector3(300, 260, -200).normalize();
 const SHADOW_SPAN = 70; // metres of ground around the camera that get shadows
 
 /** Sun with a small shadow box that follows the camera, sized down on phones. */
@@ -119,7 +146,14 @@ function Sun() {
     const step = SHADOW_SPAN / l.shadow.mapSize.x;
     const sx = Math.round(cx / step) * step, sz = Math.round(cz / step) * step;
     l.target.position.set(sx, cy, sz);
-    l.position.set(sx + SUN_DIR.x * 300, cy + SUN_DIR.y * 300, sz + SUN_DIR.z * 300);
+    // sun by day, moon (opposite side) by night
+    const t = timeOfDay(Date.now());
+    const d = daylight(t);
+    const up = sunDir.y >= 0 ? 1 : -1;
+    const lx = sunDir.x * up, ly = Math.max(0.25, sunDir.y * up), lz = sunDir.z * up;
+    l.position.set(sx + lx * 300, cy + ly * 300, sz + lz * 300);
+    l.intensity = up > 0 ? 0.25 + 1.75 * d : 0.35;
+    if (up > 0) l.color.copy(DUSK_SUN).lerp(SUN_COL, Math.min(1, sunDir.y * 3)); else l.color.copy(MOON_COL);
     l.target.updateMatrixWorld();
   });
   return <directionalLight ref={ref} castShadow intensity={2} color="#ffe7c2" />;
