@@ -71,7 +71,10 @@ const m4 = new THREE.Matrix4(), local = new THREE.Matrix4();
 const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
 const col = new THREE.Color();
 
-function Layer({ part, props }: { part: Part; props: Prop[] }) {
+// Trees cast shadows only on computers: thousands of instances double the cost on phones.
+const TREE_SHADOW = typeof window !== "undefined" && !window.matchMedia("(pointer: coarse)").matches;
+
+function Layer({ part, props, shadow }: { part: Part; props: Prop[]; shadow: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const material = useMemo(() => {
     const kind: Tex = part.tex ?? (part.geom === cyl || part.geom === taper ? "bark" : "leaf");
@@ -92,7 +95,7 @@ function Layer({ part, props }: { part: Part; props: Prop[] }) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [part, props]);
-  return <instancedMesh ref={ref} args={[part.geom, material, props.length]} frustumCulled={false} />;
+  return <instancedMesh ref={ref} castShadow={shadow} args={[part.geom, material, props.length]} frustumCulled={false} />;
 }
 
 export function Vegetation() {
@@ -108,7 +111,7 @@ export function Vegetation() {
   return (
     <>
       {groups.map(([kind, props]) =>
-        PARTS[kind].map((part, i) => <Layer key={`${kind}-${i}`} part={part} props={props} />),
+        PARTS[kind].map((part, i) => <Layer key={`${kind}-${i}`} part={part} props={props} shadow={TREE_SHADOW && kind !== "coral" && kind !== "kelp" && kind !== "fern"} />),
       )}
     </>
   );

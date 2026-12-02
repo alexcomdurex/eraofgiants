@@ -1,6 +1,7 @@
 import { Environment, Lightformer, Sky } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { WORLD_HALF, biomeAt, fbm, heightAt, valueNoise, type Biome } from "../sim/world";
 import { groundTexture, tiled, waterNormals } from "./textures";
@@ -22,7 +23,7 @@ const BIOME_COLORS: Record<Biome, [string, string]> = {
 
 export function Terrain() {
   const geom = useMemo(() => {
-    const SEG = 220;
+    const SEG = 300;
     const size = WORLD_HALF * 2 + 400;
     const g = new THREE.PlaneGeometry(size, size, SEG, SEG);
     g.rotateX(-Math.PI / 2);
@@ -50,8 +51,8 @@ export function Terrain() {
   }, []);
   const map = useMemo(() => tiled(groundTexture(), (WORLD_HALF * 2 + 400) / GROUND_TILE_M), []);
   return (
-    <mesh geometry={geom}>
-      <meshStandardMaterial vertexColors flatShading roughness={0.95} map={map} />
+    <mesh geometry={geom} receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.95} map={map} />
     </mesh>
   );
 }
@@ -81,7 +82,7 @@ export function Atmosphere() {
       <fog attach="fog" args={["#cdd9d4", 160, 560]} />
       <Sky distance={4500} sunPosition={[300, 160, -200]} turbidity={6} rayleigh={1.2} mieCoefficient={0.006} />
       <hemisphereLight args={["#fff4dc", "#6b5a3a", 0.9]} />
-      <directionalLight position={[300, 260, -200]} intensity={1.8} color="#ffe7c2" />
+      <Sun />
       <Environment resolution={64}>
         <Lightformer intensity={1.6} position={[0, 5, 0]} scale={[10, 10, 1]} rotation-x={Math.PI / 2} />
         <Lightformer intensity={0.8} color="#ffd9a8" position={[-5, 1, -1]} rotation-y={Math.PI / 2} scale={[20, 2, 1]} />
@@ -89,4 +90,37 @@ export function Atmosphere() {
       </Environment>
     </>
   );
+}
+
+const SUN_DIR = new THREE.Vector3(300, 260, -200).normalize();
+const SHADOW_SPAN = 70; // metres of ground around the camera that get shadows
+
+/** Sun with a small shadow box that follows the camera, sized down on phones. */
+function Sun() {
+  const ref = useRef<THREE.DirectionalLight>(null);
+  const camera = useThree((s) => s.camera);
+  const mobile = useMemo(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches, []);
+  useEffect(() => {
+    const l = ref.current; if (!l) return;
+    const c = l.shadow.camera;
+    c.left = c.bottom = -SHADOW_SPAN / 2; c.right = c.top = SHADOW_SPAN / 2;
+    c.near = 1; c.far = 600;
+    l.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+    l.shadow.bias = -0.0005; l.shadow.normalBias = 0.04;
+    c.updateProjectionMatrix();
+  }, [mobile]);
+  const fwd = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    const l = ref.current; if (!l) return;
+    camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+    const cx = camera.position.x + fwd.x * 18, cz = camera.position.z + fwd.z * 18;
+    const cy = heightAt(cx, cz);
+    // snap to shadow texels so edges don't shimmer while moving
+    const step = SHADOW_SPAN / l.shadow.mapSize.x;
+    const sx = Math.round(cx / step) * step, sz = Math.round(cz / step) * step;
+    l.target.position.set(sx, cy, sz);
+    l.position.set(sx + SUN_DIR.x * 300, cy + SUN_DIR.y * 300, sz + SUN_DIR.z * 300);
+    l.target.updateMatrixWorld();
+  });
+  return <directionalLight ref={ref} castShadow intensity={2} color="#ffe7c2" />;
 }

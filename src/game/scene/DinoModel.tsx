@@ -113,7 +113,7 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
         ref={(el) => { tails.current[i] = el; }}
         position={i === 0 ? rig.tailPivot : [0, 0, -prevLen]}
       >
-        <mesh geometry={seg.geom} material={material} />
+        <mesh castShadow geometry={seg.geom} material={material} />
         {tailChain(i + 1)}
       </group>
     );
@@ -121,22 +121,22 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
 
   return (
     <group ref={root}>
-      <mesh geometry={rig.body} material={material} />
+      <mesh castShadow geometry={rig.body} material={material} />
       <group ref={head} position={rig.headPivot}>
-        <mesh geometry={rig.head} material={material} />
+        <mesh castShadow geometry={rig.head} material={material} />
         <group ref={jaw} position={rig.jawPivot}>
-          <mesh geometry={rig.jaw} material={material} />
+          <mesh castShadow geometry={rig.jaw} material={material} />
         </group>
       </group>
       {tailChain(0)}
       {rig.wings.map((wing, i) => (
         <group key={`w${i}`} ref={(el) => { wings.current[i] = el; }} position={wing.pivot}>
-          <mesh geometry={wing.geom} material={material} />
+          <mesh castShadow geometry={wing.geom} material={material} />
         </group>
       ))}
       {rig.legs.map((leg, i) => (
         <group key={i} ref={(el) => { legs.current[i] = el; }} position={leg.pivot}>
-          <mesh geometry={leg.geom} material={material} />
+          <mesh castShadow geometry={leg.geom} material={material} />
         </group>
       ))}
     </group>

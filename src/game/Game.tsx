@@ -176,7 +176,7 @@ export function Game({
         onPointerCancel={() => { drag.current = null; }}
         onWheel={(e) => { const r = rt(); r.input.camZoom = Math.max(0.5, Math.min(2.2, r.input.camZoom + e.deltaY * 0.001)); }}
       >
-        <Canvas dpr={[1, 1.5]} camera={{ fov: 60, near: 0.3, far: 1600, position: [0, 30, -30] }} gl={{ antialias: true }}>
+        <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 60, near: 0.3, far: 1600, position: [0, 30, -30] }} gl={{ antialias: true }}>
           <GameLoop />
           <Atmosphere />
           <Terrain />
