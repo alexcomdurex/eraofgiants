@@ -17,6 +17,7 @@ const BIOME_COLORS: Record<Biome, [string, string]> = {
   badlands: ["#b8643a", "#d08752"],
   savanna: ["#c9b35e", "#8a9a46"],
   ocean: ["#c9b98a", "#a89a72"],
+  snow: ["#f4f7fa", "#dfe8ef"],
 };
 
 export function Terrain() {

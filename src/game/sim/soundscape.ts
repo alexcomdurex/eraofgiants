@@ -11,6 +11,7 @@ export const BIOME_SOUND: Record<Biome, Profile> = {
   temperate: { wind: 0.25, surf: 0, insects: 0.35, birds: 0.95, gulls: 0 },
   sequoia: { wind: 0.5, surf: 0, insects: 0.15, birds: 0.6, gulls: 0 },
   coast: { wind: 0.4, surf: 1, insects: 0.1, birds: 0.1, gulls: 0.85 },
+  snow: { wind: 1, surf: 0, insects: 0, birds: 0.05, gulls: 0 },
   ocean: { wind: 0.65, surf: 1, insects: 0, birds: 0, gulls: 0.35 },
 };
 

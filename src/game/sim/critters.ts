@@ -48,6 +48,7 @@ const MIX: Record<Biome, [CritterKind, number][]> = {
   coast: [["bird", 0.5], ["lizard", 0.25], ["insect", 0.25]],
   temperate: [["bird", 0.4], ["insect", 0.4], ["lizard", 0.2]],
   sequoia: [["insect", 0.5], ["bird", 0.4], ["lizard", 0.1]],
+  snow: [["bird", 1]],
   ocean: [],
 };
 

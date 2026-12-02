@@ -2,7 +2,7 @@
 export const WORLD_HALF = 800; // world spans -800..800 on X and Z
 export const WATER_LEVEL = 0;
 
-export type Biome = "desert" | "coast" | "temperate" | "sequoia" | "badlands" | "savanna" | "ocean";
+export type Biome = "desert" | "coast" | "temperate" | "sequoia" | "badlands" | "savanna" | "ocean" | "snow";
 
 export const BIOME_NAMES: Record<Biome, string> = {
   desert: "Deserto",
@@ -12,6 +12,7 @@ export const BIOME_NAMES: Record<Biome, string> = {
   badlands: "Badlands",
   savanna: "Savana",
   ocean: "Mar Aberto",
+  snow: "Neve",
 };
 
 // ---------- noise ----------
@@ -110,6 +111,7 @@ export function biomeAt(x: number, z: number): Biome {
   const { wx, wz } = warp(x, z);
   if (wx > OCEAN_START) return "ocean";
   if (wx > COAST_START) return "coast";
+  if (wz < -560) return "snow";
   if (wz < -230) return wx < -150 ? "sequoia" : "temperate";
   if (wz > 230) return wx < -120 ? "desert" : "badlands";
   return wx < -330 ? "temperate" : "savanna";
@@ -136,6 +138,9 @@ export function heightAt(x: number, z: number): number {
   if (des > 0) h += Math.abs(Math.sin(x * 0.05 + fbm(x * 0.02, z * 0.02) * 6)) * 4 * des;
   // Sequoia hills are taller
   if (b === "sequoia") h += fbm(x * 0.01, z * 0.01) * 6;
+  // Snowy mountains rise in the far north
+  const snow = 1 - smoothstep(-600, -520, wz);
+  if (snow > 0) h += (6 + fbm(x * 0.008 + 30, z * 0.008, 4) * 30) * snow;
 
   // Lakes
   for (const l of LAKES) {
@@ -187,6 +192,7 @@ const DENSITY: Record<Biome, Partial<Record<PropKind, number>>> = {
   badlands: { rock: 0.2, cactus: 0.05, bush: 0.05 },
   coast: { palm: 0.2, bush: 0.15, coral: 1.6, kelp: 1.0 },
   ocean: { coral: 0.25, kelp: 0.35 },
+  snow: { conifer: 0.3, rock: 0.15 },
 };
 
 export function generateProps(seed = 7): Prop[] {
