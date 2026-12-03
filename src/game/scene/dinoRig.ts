@@ -8,13 +8,13 @@ import { skinTexture } from "./textures";
 type V3 = [number, number, number];
 
 const G = {
-  sphere: new THREE.IcosahedronGeometry(1, 1),
+  sphere: new THREE.IcosahedronGeometry(1, 2),
   hemi: new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2),
   box: new THREE.BoxGeometry(1, 1, 1),
-  cyl: new THREE.CylinderGeometry(1, 1, 1, 7),
-  taper: new THREE.CylinderGeometry(0.55, 1, 1, 7),
-  tail: new THREE.CylinderGeometry(0.62, 1, 1, 7),
-  cone: new THREE.ConeGeometry(1, 1, 6),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 10),
+  taper: new THREE.CylinderGeometry(0.55, 1, 1, 10),
+  tail: new THREE.CylinderGeometry(0.62, 1, 1, 10),
+  cone: new THREE.ConeGeometry(1, 1, 8),
 };
 
 const BONE = "#e6d9bb";
@@ -157,7 +157,15 @@ function build(spec: DinoSpec): DinoRig {
 
   const neckBase: V3 = [0, torsoY + th * 0.35 + Math.sin(tilt) * half * 0.8, torsoZ + half * 0.8];
   const neckEnd: V3 = [0, neckBase[1] + Math.sin(S.neck.pitch) * S.neck.len, neckBase[2] + Math.cos(S.neck.pitch) * S.neck.len];
-  body.seg(G.taper, BODY, neckBase, neckEnd, S.neck.r * 1.25);
+  // S-curve: the mid point bows up and back like a real vertebral column
+  const neckMid: V3 = [0, (neckBase[1] + neckEnd[1]) / 2 + S.neck.len * 0.12, (neckBase[2] + neckEnd[2]) / 2 - S.neck.len * 0.08];
+  body.seg(G.taper, BODY, neckMid, neckBase, S.neck.r * 1.35);
+  body.seg(G.taper, BODY, neckEnd, neckMid, S.neck.r * 1.05);
+  body.add(G.sphere, BODY, neckMid, [S.neck.r * 1.08, S.neck.r * 1.08, S.neck.r * 1.08]);
+  body.seg(G.taper, BELLY, [0, neckMid[1] - S.neck.r * 0.5, neckMid[2] + S.neck.r * 0.2], [0, neckBase[1] - S.neck.r * 0.6, neckBase[2]], S.neck.r * 0.9);
+  // chest and hip muscle masses so the torso isn't a plain egg
+  body.add(G.sphere, BODY, [0, torsoY - th * 0.05 + Math.sin(tilt) * half * 0.45, torsoZ + half * 0.5], [tw * 0.95, th * 0.92, half * 0.55], [-tilt, 0, 0]);
+  body.add(G.sphere, BODY, [0, torsoY + th * 0.1 - Math.sin(tilt) * half * 0.55, torsoZ - half * 0.6], [tw * 0.9, th * 0.85, half * 0.5], [-tilt, 0, 0]);
   body.add(G.sphere, BODY, neckBase, [S.neck.r * 1.3, S.neck.r * 1.3, S.neck.r * 1.5]);
 
   // arms (bipeds)
@@ -222,6 +230,17 @@ function build(spec: DinoSpec): DinoRig {
   };
   const sn = snoutScale[S.snout];
   head.add(G.box, BODY, [0, hh * 0.05, hl * 0.3 + sn[2] * 0.5], sn, [0.06, 0, 0]);
+  // tapering muzzle tip and cheek/jaw muscles
+  head.add(G.sphere, BODY, [0, hh * 0.02, hl * 0.3 + sn[2] * 0.95], [sn[0] * 0.42, sn[1] * 0.48, sn[2] * 0.22]);
+  head.add(G.sphere, BODY, [0, -hh * 0.1, hl * 0.12], [hw * 1.08, hh * 0.85, hl * 0.25]);
+  for (const s of [-1, 1]) {
+    head.add(G.sphere, DARK, [s * sn[0] * 0.25, hh * 0.08 + sn[1] * 0.35, hl * 0.3 + sn[2] * 0.98], [hw * 0.08, hw * 0.06, hw * 0.1]);
+    if (spec.diet === "carnivore") {
+      head.add(G.box, BODY, [s * hw * 0.7, hh * 0.72, hl * 0.32], [hw * 0.35, hh * 0.18, hl * 0.22], [0.15, 0, 0]);
+      for (let k = 0; k < 7; k++)
+        head.add(G.cone, BONE, [s * sn[0] * 0.4, hh * 0.05 - sn[1] * 0.5, hl * 0.32 + (k / 6) * sn[2] * 0.9], [0.004, 0.012, 0.004], [Math.PI, 0, 0]);
+    }
+  }
   for (const s of [-1, 1]) {
     const ey = spec.plan === "crocodilian" ? hh * 0.9 : hh * 0.5;
     head.add(G.sphere, DARK, [s * hw * 0.82, ey, hl * 0.3], [hw * 0.2, hw * 0.2, hw * 0.2]);
@@ -279,24 +298,50 @@ function build(spec: DinoSpec): DinoRig {
 
   // ---------- legs ----------
   const legs: LegRig[] = [];
-  const mkLeg = (h: number, lr: number, sprawl: number) => {
+  // Bipeds stand on their toes (digitigrade): thigh forward, shin back, long
+  // metatarsus forward again, three toes. Quadrupeds get column legs with pads.
+  const raptorClaw = spec.plan === "raptor";
+  const mkLeg = (h: number, lr: number, sprawl: number, front: boolean) => {
     const p = new Parts();
-    p.add(G.sphere, BODY, [0, -lr * 0.6, 0], [lr * 1.7, lr * 2.4, lr * 2.0]);
-    const knee: V3 = [sprawl * h * 0.9, -h * 0.5, h * 0.08];
-    const ankle: V3 = [sprawl * h * 1.1, -h * 0.92, -h * 0.04];
-    p.seg(G.taper, BODY, knee, [0, 0, 0], lr);
-    p.seg(G.taper, BODY, ankle, knee, lr * 0.75);
-    p.add(G.box, BODY, [ankle[0], -h + lr * 0.35, ankle[2] + lr * 0.9], [lr * 1.6, lr * 0.7, lr * 3]);
+    const toes = (ax: number, az: number, r: number) => {
+      for (const k of [-1, 0, 1]) {
+        const tip: V3 = [ax + k * r * 0.9, -h + r * 0.25, az + r * (k === 0 ? 3.4 : 2.6)];
+        p.seg(G.taper, BODY, tip, [ax + k * r * 0.4, -h + r * 0.4, az], r * 0.42);
+        p.add(G.cone, BONE, [tip[0], tip[1], tip[2] + r * 0.35], [r * 0.25, r * 0.8, r * 0.25], [Math.PI / 2, 0, 0]);
+      }
+    };
+    if (!S.quad || (!front && spec.plan === "hadrosaur")) {
+      p.add(G.sphere, BODY, [0, -h * 0.12, h * 0.03], [lr * 2.0, h * 0.25, lr * 2.6]); // drumstick thigh
+      const knee: V3 = [0, -h * 0.42, h * 0.16];
+      const ankle: V3 = [0, -h * 0.8, -h * 0.08];
+      const foot: V3 = [0, -h + lr * 0.4, h * 0.02];
+      p.seg(G.taper, BODY, ankle, knee, lr * 0.8);
+      p.add(G.sphere, BODY, knee, [lr * 0.95, lr * 0.95, lr * 0.95]);
+      p.seg(G.taper, BODY, foot, ankle, lr * 0.5);
+      p.add(G.sphere, BODY, ankle, [lr * 0.55, lr * 0.55, lr * 0.55]);
+      toes(foot[0], foot[2], lr * 0.85);
+      if (raptorClaw) p.add(G.cone, BONE, [lr * 0.5, -h + lr * 1.4, foot[2] + lr * 0.4], [lr * 0.3, lr * 2.2, lr * 0.3], [0.9, 0, 0]);
+    } else {
+      p.add(G.sphere, BODY, [sprawl * h * 0.3, -h * 0.15, 0], [lr * 1.8, h * 0.28, lr * 2.1]);
+      const knee: V3 = [sprawl * h * 0.9, -h * 0.52, front ? -h * 0.02 : h * 0.05];
+      const ankle: V3 = [sprawl * h * 1.1, -h + lr * 0.6, 0];
+      p.seg(G.taper, BODY, knee, [0, 0, 0], lr);
+      p.seg(G.taper, BODY, ankle, knee, lr * 0.82);
+      if (spec.plan === "sauropod" || spec.plan === "stegosaur" || spec.plan === "ankylosaur" || spec.plan === "ceratopsian") {
+        p.add(G.cyl, BODY, [ankle[0], -h + lr * 0.35, ankle[2] + lr * 0.2], [lr * 1.15, lr * 0.7, lr * 1.25]); // elephant-like pad
+        for (const k of [-1, 0, 1]) p.add(G.sphere, BONE, [ankle[0] + k * lr * 0.6, -h + lr * 0.15, ankle[2] + lr * 1.2], [lr * 0.25, lr * 0.2, lr * 0.25]);
+      } else toes(ankle[0], ankle[2], lr * 0.75);
+    }
     return p.merge();
   };
   const sp = S.sprawl ? 1 : 0;
   if (S.quad) {
     for (const s of [-1, 1]) {
-      legs.push({ pivot: [s * tw * 0.72, S.frontHip, torsoZ + half * 0.65], geom: mkLeg(S.frontHip, S.legR * 0.85, s * sp), front: true, side: s });
-      legs.push({ pivot: [s * tw * 0.7, S.hip, torsoZ - half * 0.6], geom: mkLeg(S.hip, S.legR, s * sp), front: false, side: s });
+      legs.push({ pivot: [s * tw * 0.72, S.frontHip, torsoZ + half * 0.65], geom: mkLeg(S.frontHip, S.legR * 0.85, s * sp, true), front: true, side: s });
+      legs.push({ pivot: [s * tw * 0.7, S.hip, torsoZ - half * 0.6], geom: mkLeg(S.hip, S.legR, s * sp, false), front: false, side: s });
     }
   } else {
-    for (const s of [-1, 1]) legs.push({ pivot: [s * tw * 0.78, S.hip, torsoZ - half * 0.12], geom: mkLeg(S.hip, S.legR, 0), front: false, side: s });
+    for (const s of [-1, 1]) legs.push({ pivot: [s * tw * 0.78, S.hip, torsoZ - half * 0.12], geom: mkLeg(S.hip, S.legR, 0, false), front: false, side: s });
   }
 
   // ---------- wings (membrane from the long arm to the hind body) ----------
