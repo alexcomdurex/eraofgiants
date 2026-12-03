@@ -8,7 +8,7 @@ import { setRuntime, rt, type Action, type Runtime } from "./runtime";
 import { Bots, PlayerAvatar } from "./scene/Actors";
 import { Critters } from "./scene/Critters";
 import { GameLoop } from "./scene/GameLoop";
-import { Fish, Vegetation } from "./scene/Vegetation";
+import { Fish, Grass, Vegetation } from "./scene/Vegetation";
 import { Atmosphere, Terrain, Water } from "./scene/World";
 import { aquatic, createBots } from "./sim/bots";
 import { createCritters } from "./sim/critters";
@@ -182,6 +182,7 @@ export function Game({
           <Terrain />
           <Water />
           <Vegetation />
+          <Grass />
           <Fish />
           <Critters />
           <PlayerAvatar />

@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { rt } from "../runtime";
-import { heightAt, rng, type Prop, type PropKind } from "../sim/world";
+import { biomeAt, heightAt, rng, type Prop, type PropKind } from "../sim/world";
 import { barkTexture, foliageTexture, rockTexture, skinTexture, tiled } from "./textures";
 
 type Tex = "bark" | "leaf" | "rock" | "plain";
@@ -176,4 +176,67 @@ export function Fish() {
     mesh.instanceMatrix.needsUpdate = true;
   });
   return <instancedMesh ref={ref} args={[fishGeom, material, count]} frustumCulled={false} />;
+}
+
+// ---------- Grass ----------
+// Blades on a world-anchored grid around the player, rebuilt when the player
+// crosses into a new 8 m cell, so grass doesn't slide along with the camera.
+const MOBILE = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+const GRASS_RADIUS = MOBILE ? 28 : 42;
+const GRASS_STEP = MOBILE ? 1.6 : 1.15;
+const GRASS_REBUILD = 8;
+const GRASS_DENSITY: Partial<Record<string, { p: number; colors: string[]; h: number }>> = {
+  savanna: { p: 0.9, colors: ["#b8a94a", "#a89a3c", "#c4b25a", "#9a9a40"], h: 0.9 },
+  temperate: { p: 0.95, colors: ["#4f8a32", "#5e9a3a", "#467a2c", "#6aa040"], h: 0.7 },
+  sequoia: { p: 0.7, colors: ["#3f7a2e", "#4a8434", "#386a28"], h: 0.6 },
+  coast: { p: 0.35, colors: ["#8aa04a", "#7a9a40"], h: 0.6 },
+  badlands: { p: 0.15, colors: ["#a8904a", "#988040"], h: 0.5 },
+};
+const bladeGeom = (() => {
+  const g = new THREE.ConeGeometry(0.07, 1, 3, 1, true);
+  g.translate(0, 0.5, 0);
+  return g;
+})();
+const GRASS_MAX = Math.ceil(((GRASS_RADIUS * 2) / GRASS_STEP) ** 2 * 0.8) * 3;
+
+export function Grass() {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const last = useRef({ cx: NaN, cz: NaN });
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, side: THREE.DoubleSide }), []);
+  useFrame(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const p = rt().player;
+    const cx = Math.round(p.x / GRASS_REBUILD), cz = Math.round(p.z / GRASS_REBUILD);
+    if (cx === last.current.cx && cz === last.current.cz) return;
+    last.current = { cx, cz };
+    const ox = cx * GRASS_REBUILD, oz = cz * GRASS_REBUILD;
+    let n = 0;
+    const g0x = Math.floor((ox - GRASS_RADIUS) / GRASS_STEP), g1x = Math.ceil((ox + GRASS_RADIUS) / GRASS_STEP);
+    const g0z = Math.floor((oz - GRASS_RADIUS) / GRASS_STEP), g1z = Math.ceil((oz + GRASS_RADIUS) / GRASS_STEP);
+    for (let gx = g0x; gx <= g1x && n < GRASS_MAX - 3; gx++)
+      for (let gz = g0z; gz <= g1z && n < GRASS_MAX - 3; gz++) {
+        const r = rng(gx * 73856093 ^ gz * 19349663);
+        const x = (gx + r()) * GRASS_STEP, z = (gz + r()) * GRASS_STEP;
+        const dx = x - ox, dz = z - oz;
+        if (dx * dx + dz * dz > GRASS_RADIUS * GRASS_RADIUS) continue;
+        const d = GRASS_DENSITY[biomeAt(x, z)];
+        if (!d || r() > d.p) continue;
+        const y = heightAt(x, z);
+        if (y < 0.5) continue;
+        // a small tuft of 3 blades
+        for (let k = 0; k < 3; k++) {
+          const bx = x + (r() - 0.5) * 0.5, bz = z + (r() - 0.5) * 0.5;
+          const hh = d.h * (0.6 + r() * 0.8);
+          m4.compose(v.set(bx, y - 0.05, bz), q.setFromEuler(e.set((r() - 0.5) * 0.5, r() * Math.PI * 2, (r() - 0.5) * 0.5)), sc.set(1, hh, 1));
+          mesh.setMatrixAt(n, m4);
+          mesh.setColorAt(n, col.set(d.colors[Math.floor(r() * d.colors.length)] ?? "#5e9a3a"));
+          n++;
+        }
+      }
+    mesh.count = n;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[bladeGeom, material, GRASS_MAX]} receiveShadow frustumCulled={false} />;
 }
