@@ -15,6 +15,7 @@ import { soundscape } from "../sim/soundscape";
 import { attackDamage, bodyLength, maxHealth, stageName } from "../sim/growth";
 import { canSprint, damage, DROWN_DAMAGE, nextSinking, drink, eat, isDead, spendEnergy, stepVitals } from "../sim/survival";
 import { BIOME_NAMES, COLLIDE_R, WORLD_HALF, biomeAt, heightAt, inRiver } from "../sim/world";
+const DIVE_SPEED = 3; // m/s up or down while diving
 
 const TURN = 7;
 const AIR_TURN = 2.6;
@@ -286,10 +287,17 @@ export function GameLoop() {
       if (p.sinking && !wasSinking) hud.push("Sem energia! Você está afundando.");
       if (!p.sinking && wasSinking && p.swimming && p.alive) hud.push("Você voltou à superfície.");
       if (p.sinking) {
+        p.dive = 0;
         // slowly drop toward the bottom; drown once the head is under
         p.y += (ground - p.y) * Math.min(1, dt * 0.8);
         if (p.y < -floatDepth * 2) r.vitals = { ...r.vitals, health: Math.max(0, r.vitals.health - r.vitals.maxHealth * DROWN_DAMAGE * dt), regenDelay: 3 };
+      } else if (aquatic(spec) && p.swimming && p.alive) {
+        // semi-aquatic animals dive at will (C / Mergulhar) and rise back (R / Subir); they hold their breath, no drowning
+        p.dive = Math.max(0, Math.min(-floatDepth - ground, p.dive + ((flyDown ? 1 : 0) - (flyUp ? 1 : 0.35)) * DIVE_SPEED * dt));
+        const ty = -floatDepth - p.dive;
+        p.y += (ty - p.y) * Math.min(1, dt * 6);
       } else {
+        p.dive = 0;
         const ty = Math.max(ground, -floatDepth);
         p.y += (ty - p.y) * Math.min(1, dt * (p.y < ty - 0.5 ? 2.5 : 10));
       }
@@ -395,7 +403,7 @@ export function GameLoop() {
         biome: `${inRiver(p.x, p.z) ? "Rio" : BIOME_NAMES[biomeAt(p.x, p.z)]} · ${clockLabel(timeOfDay(Date.now()))}`,
         callReady: r.callCd <= 0, canAttack, canEat, canDrink: waterNear(), sleeping: p.sleeping,
         eatLabel: spec.diet === "herbivore" ? "Comer" : !carcassNear && critInReach && crit?.critter ? `Comer ${CRITTER_INFO[crit.critter.kind].label}` : "Comer carne",
-        flying: p.flying, altitude: p.flying ? Math.round(altitude()) : 0,
+        canDive: !p.flying && p.swimming && aquatic(spec), flying: p.flying, altitude: p.flying ? Math.round(altitude()) : 0,
       });
     }
 

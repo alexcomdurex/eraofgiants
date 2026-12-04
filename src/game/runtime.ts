@@ -28,6 +28,8 @@ export type Runtime = {
     flying: boolean; landing: boolean; vy: number; takeoff: number;
     /** out of energy in deep water: sinks and drowns until energy recovers */
     sinking: boolean;
+    /** metres below the floating line a semi-aquatic swimmer has dived */
+    dive: number;
   };
   vitals: Vitals;
   input: { jx: number; jy: number; keys: Set<string>; sprintHeld: boolean; flyUp: boolean; flyDown: boolean; camYaw: number; camPitch: number; camZoom: number };

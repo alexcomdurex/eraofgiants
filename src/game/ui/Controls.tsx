@@ -72,7 +72,7 @@ function HoldButton({ label, icon, onHold }: { label: string; icon: ReactNode; o
 }
 
 export function ActionButtons({ canFly = false }: { canFly?: boolean }) {
-  const { canEat, canDrink, canAttack, sleeping, eatLabel, flying } = useHud();
+  const { canEat, canDrink, canAttack, sleeping, eatLabel, flying, canDive } = useHud();
   const [sprint, setSprint] = useState(false);
   const setSprintHeld = (v: boolean) => { rt().input.sprintHeld = v; setSprint(v); };
   if (flying) {
@@ -100,6 +100,8 @@ export function ActionButtons({ canFly = false }: { canFly?: boolean }) {
           <Bird /> <span>Voar</span>
         </button>
       )}
+      {canDive && <HoldButton label="Mergulhar" icon={<ArrowDown />} onHold={(v) => { rt().input.flyDown = v; }} />}
+      {canDive && <HoldButton label="Subir" icon={<ArrowUp />} onHold={(v) => { rt().input.flyUp = v; }} />}
       <button
         className={canFly ? "action-btn" : "action-btn action-btn--attack"}
         data-ready={canAttack}

@@ -50,7 +50,7 @@ export function Game({
     const sp = spawnPoint(Math.floor(Math.random() * 1e9), spec.diet, aquatic(spec));
     const r: Runtime = {
       spec, userId, username, isAdmin, godMode: false, mutedUntil: 0,
-      player: { x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, heading: 0, speed: 0, swimming: false, sleeping: false, attackAnim: 0, roarAnim: 0, alive: true, sprinting: false, flying: false, landing: false, vy: 0, takeoff: 0, sinking: false },
+      player: { x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, heading: 0, speed: 0, swimming: false, sleeping: false, attackAnim: 0, roarAnim: 0, alive: true, sprinting: false, flying: false, landing: false, vy: 0, takeoff: 0, sinking: false, dive: 0 },
       vitals: freshVitals(maxHealth(spec, growth), growth),
       input: { jx: 0, jy: 0, keys: new Set(), sprintHeld: false, flyUp: false, flyDown: false, camYaw: 0, camPitch: 0.35, camZoom: 1 },
       actions: [], bots: createBots(Math.floor(Math.random() * 1e6)), critters: createCritters(sp.x, sp.z),
