@@ -26,6 +26,8 @@ export type Runtime = {
     x: number; y: number; z: number; heading: number; speed: number;
     swimming: boolean; sleeping: boolean; attackAnim: number; roarAnim: number; alive: boolean; sprinting: boolean;
     flying: boolean; landing: boolean; vy: number; takeoff: number;
+    /** out of energy in deep water: sinks and drowns until energy recovers */
+    sinking: boolean;
   };
   vitals: Vitals;
   input: { jx: number; jy: number; keys: Set<string>; sprintHeld: boolean; flyUp: boolean; flyDown: boolean; camYaw: number; camPitch: number; camZoom: number };

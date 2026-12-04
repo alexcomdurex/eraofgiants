@@ -67,7 +67,7 @@ export const RIVERS: { name: string; pts: [number, number][] }[] = [
   { name: "Rio do Cânion", pts: [[-440, 470], [-320, 400], [-180, 390], [-20, 430], [150, 460], [270, 390], [370, 330], [480, 300]] },
 ];
 const RIVER_W0 = 6, RIVER_W1 = 14;
-const RIVER_BED = -2.8;
+const RIVER_BED = -6.5;
 type RSeg = { ax: number; az: number; bx: number; bz: number; w0: number; w1: number; minx: number; maxx: number; minz: number; maxz: number };
 const RSEGS: RSeg[] = [];
 for (const r of RIVERS) {
@@ -145,7 +145,7 @@ export function heightAt(x: number, z: number): number {
   // Lakes
   for (const l of LAKES) {
     const d = Math.hypot(x - l.x, z - l.z) / l.r;
-    if (d < 1.6) h = -4 + (h + 4) * smoothstep(0.55, 1.6, d);
+    if (d < 1.6) h = -10 + (h + 10) * smoothstep(0.55, 1.6, d);
   }
 
   // Rivers carve channels (and canyons through the mesas)

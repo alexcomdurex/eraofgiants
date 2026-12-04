@@ -102,3 +102,13 @@ export function damage(v: Vitals, amount: number): Vitals {
   if (!(amount > 0)) return v;
   return { ...v, health: Math.max(0, v.health - amount), regenDelay: REGEN_DELAY };
 }
+
+export const DROWN_DAMAGE = 0.06; // fraction of max health per second while sunk underwater
+export const RESURFACE_ENERGY = 15; // energy needed to swim back up after sinking
+
+/** Sinking rule: start when energy runs out in deep water, stop once rested enough or out of the water. */
+export function nextSinking(sinking: boolean, swimming: boolean, energy: number): boolean {
+  if (!swimming) return false;
+  if (energy <= 0) return true;
+  return sinking && energy < RESURFACE_ENERGY;
+}

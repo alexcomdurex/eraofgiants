@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { nextSinking } from "./survival";
 import { readdirSync, readFileSync } from "node:fs";
 import { DINOS, STARTER_DINOS } from "../data/dinos";
 import { damage, energyRate, freshVitals, isDead, stepVitals, eat } from "./survival";
@@ -100,4 +101,11 @@ describe("catalogue", () => {
       expect(m?.[1], d.id).toBe(String(d.price));
     }
   });
+});
+
+
+describe("sinking", () => {
+  it("sinks when energy runs out in deep water", () => { expect(nextSinking(false, true, 0)).toBe(true); });
+  it("keeps sinking until rested", () => { expect(nextSinking(true, true, 5)).toBe(true); expect(nextSinking(true, true, 20)).toBe(false); });
+  it("never sinks on land", () => { expect(nextSinking(true, false, 0)).toBe(false); });
 });

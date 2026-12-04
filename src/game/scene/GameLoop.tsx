@@ -13,7 +13,7 @@ import { MAX_ALTITUDE, TAKEOFF_COST, TAKEOFF_TIME, airSpeed, canTakeOff, vertica
 import { clockLabel, timeOfDay } from "../sim/daynight";
 import { soundscape } from "../sim/soundscape";
 import { attackDamage, bodyLength, maxHealth, stageName } from "../sim/growth";
-import { canSprint, damage, drink, eat, isDead, spendEnergy, stepVitals } from "../sim/survival";
+import { canSprint, damage, DROWN_DAMAGE, nextSinking, drink, eat, isDead, spendEnergy, stepVitals } from "../sim/survival";
 import { BIOME_NAMES, COLLIDE_R, WORLD_HALF, biomeAt, heightAt, inRiver } from "../sim/world";
 
 const TURN = 7;
@@ -281,8 +281,18 @@ export function GameLoop() {
       const floatDepth = spec.length * sizeMulLen(g) * 0.12;
       p.swimming = ground < -floatDepth;
       if (p.swimming && p.sleeping) p.sleeping = false;
-      const ty = Math.max(ground, -floatDepth);
-      p.y += (ty - p.y) * Math.min(1, dt * 10);
+      const wasSinking = p.sinking;
+      p.sinking = p.alive && !r.godMode && nextSinking(p.sinking, p.swimming, r.vitals.energy);
+      if (p.sinking && !wasSinking) hud.push("Sem energia! Você está afundando.");
+      if (!p.sinking && wasSinking && p.swimming && p.alive) hud.push("Você voltou à superfície.");
+      if (p.sinking) {
+        // slowly drop toward the bottom; drown once the head is under
+        p.y += (ground - p.y) * Math.min(1, dt * 0.8);
+        if (p.y < -floatDepth * 2) r.vitals = { ...r.vitals, health: Math.max(0, r.vitals.health - r.vitals.maxHealth * DROWN_DAMAGE * dt), regenDelay: 3 };
+      } else {
+        const ty = Math.max(ground, -floatDepth);
+        p.y += (ty - p.y) * Math.min(1, dt * (p.y < ty - 0.5 ? 2.5 : 10));
+      }
     }
     p.attackAnim = Math.max(0, p.attackAnim - dt * 2.2);
     p.roarAnim = Math.max(0, p.roarAnim - dt / 1.3);
@@ -300,7 +310,7 @@ export function GameLoop() {
       p.landing = false;
       p.flying = false; // falls to the ground
       r.vitals = { ...r.vitals, health: 0 };
-      const reason = r.vitals.hunger <= 0 ? "Você morreu de fome." : r.vitals.thirst <= 0 ? "Você morreu de sede." : "Você foi abatido.";
+      const reason = p.sinking ? "Você se afogou." : r.vitals.hunger <= 0 ? "Você morreu de fome." : r.vitals.thirst <= 0 ? "Você morreu de sede." : "Você foi abatido.";
       useHud.getState().set({ dead: true, deathReason: reason, health: 0 });
     };
 
