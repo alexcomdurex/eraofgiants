@@ -9,7 +9,7 @@ import { Bots, PlayerAvatar } from "./scene/Actors";
 import { Critters } from "./scene/Critters";
 import { GameLoop } from "./scene/GameLoop";
 import { Fish, Grass, Vegetation } from "./scene/Vegetation";
-import { Atmosphere, Terrain, Water } from "./scene/World";
+import { Atmosphere, Rain, Terrain, Water } from "./scene/World";
 import { aquatic, createBots } from "./sim/bots";
 import { createCritters } from "./sim/critters";
 import { maxHealth } from "./sim/growth";
@@ -181,6 +181,7 @@ export function Game({
           <Atmosphere />
           <Terrain />
           <Water />
+          <Rain />
           <Vegetation />
           <Grass />
           <Fish />

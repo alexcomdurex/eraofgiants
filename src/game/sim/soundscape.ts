@@ -1,8 +1,8 @@
 // Ambient sound mix per biome — plain TS so the audio layer only plays numbers.
 import { biomeAt, heightAt, type Biome } from "./world";
 
-export type Mix = { wind: number; surf: number; insects: number; birds: number; gulls: number; underwater: number };
-type Profile = Omit<Mix, "underwater">;
+export type Mix = { wind: number; surf: number; insects: number; birds: number; gulls: number; underwater: number; rain: number };
+type Profile = Omit<Mix, "underwater" | "rain">;
 
 export const BIOME_SOUND: Record<Biome, Profile> = {
   desert: { wind: 0.95, surf: 0, insects: 0.12, birds: 0, gulls: 0 },
@@ -22,8 +22,8 @@ for (let i = 0; i < 8; i++) OFFS.push([Math.sin((i / 8) * Math.PI * 2) * RING, M
 /** Height (m) above ground at which ground sounds have faded out and wind dominates. */
 export const SKY_HEIGHT = 35;
 
-export function soundscape(x: number, z: number, swimming: boolean, altitude = 0): Mix {
-  const m: Mix = { wind: 0, surf: 0, insects: 0, birds: 0, gulls: 0, underwater: swimming ? 1 : 0 };
+export function soundscape(x: number, z: number, swimming: boolean, altitude = 0, rain = 0): Mix {
+  const m: Mix = { wind: 0, surf: 0, insects: 0, birds: 0, gulls: 0, underwater: swimming ? 1 : 0, rain };
   let water = 0;
   for (const [dx, dz] of OFFS) {
     const p = BIOME_SOUND[biomeAt(x + dx, z + dz)];
@@ -42,5 +42,6 @@ export function soundscape(x: number, z: number, swimming: boolean, altitude = 0
     m.surf *= 1 - 0.7 * k;
     m.wind += (1 - m.wind) * 0.8 * k;
   }
+  if (rain > 0) { m.insects *= 1 - rain; m.birds *= 1 - rain; m.wind = Math.max(m.wind, rain * 0.6); }
   return m;
 }

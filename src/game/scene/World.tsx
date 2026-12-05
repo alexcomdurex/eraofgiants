@@ -58,7 +58,11 @@ export function Terrain() {
   );
 }
 
+/** Live weather shared by the scene (rain 0..1 where the player is, flood metres). */
+export const weatherNow = { rain: 0, flood: 0 };
+
 export function Water() {
+  const ref = useRef<THREE.Mesh>(null);
   const a = useMemo(() => tiled(waterNormals(), 8000 / WATER_TILE_M), []);
   const mat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color: "#2a7f9e", transparent: true, opacity: 0.8, roughness: 0.18, metalness: 0.15, normalMap: a });
@@ -68,9 +72,10 @@ export function Water() {
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     a.offset.x += WATER_FLOW * dt; a.offset.y += WATER_FLOW * 0.6 * dt;
+    if (ref.current) ref.current.position.y = weatherNow.flood;
   });
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={0} material={mat}>
+    <mesh ref={ref} rotation-x={-Math.PI / 2} position-y={0} material={mat}>
       <planeGeometry args={[8000, 8000, 1, 1]} />
     </mesh>
   );
@@ -81,6 +86,7 @@ const DAY_FOG = new THREE.Color("#cdd9d4"), NIGHT_FOG = new THREE.Color("#121c2c
 const SUN_COL = new THREE.Color("#ffe7c2"), DUSK_SUN = new THREE.Color("#ff9a5a"), MOON_COL = new THREE.Color("#9fb8ff");
 const SKY_DAY = new THREE.Color("#fff4dc"), SKY_NIGHT = new THREE.Color("#5a6f9e");
 const sunDir = new THREE.Vector3();
+const RAIN_BG = new THREE.Color("#7d868c");
 
 export function Atmosphere() {
   const scene = useThree((s) => s.scene);
@@ -93,14 +99,15 @@ export function Atmosphere() {
     const d = daylight(t), k = dusk(t);
     const [x, y, z] = sunDirection(t);
     sunDir.set(x, y, z);
-    bg.copy(NIGHT_BG).lerp(DAY_BG, d).lerp(DUSK_BG, k * 0.45);
+    const wet = weatherNow.rain;
+    bg.copy(NIGHT_BG).lerp(DAY_BG, d).lerp(DUSK_BG, k * 0.45).lerp(RAIN_BG, wet * 0.6 * d);
     scene.background = bg;
-    if (fogRef.current) fogRef.current.color.copy(NIGHT_FOG).lerp(DAY_FOG, d).lerp(DUSK_FOG, k * 0.4);
+    if (fogRef.current) { fogRef.current.color.copy(NIGHT_FOG).lerp(DAY_FOG, d).lerp(DUSK_FOG, k * 0.4).lerp(RAIN_BG, wet * 0.6 * d); fogRef.current.far = 560 - 340 * wet; fogRef.current.near = 160 - 130 * wet; }
     const m = sky.current?.material as THREE.ShaderMaterial | undefined;
     if (m?.uniforms["sunPosition"]) (m.uniforms["sunPosition"].value as THREE.Vector3).set(x * 4000, y * 4000, z * 4000);
-    if (sky.current) sky.current.visible = y > -0.15;
+    if (sky.current) sky.current.visible = y > -0.15 && wet < 0.5;
     if (hemi.current) {
-      hemi.current.intensity = NIGHT_MIN_LIGHT + (0.9 - NIGHT_MIN_LIGHT) * d;
+      hemi.current.intensity = (NIGHT_MIN_LIGHT + (0.9 - NIGHT_MIN_LIGHT) * d) * (1 - 0.3 * wet);
       hemi.current.color.copy(SKY_NIGHT).lerp(SKY_DAY, d);
     }
     scene.environmentIntensity = 0.35 + 0.65 * d;
@@ -157,4 +164,44 @@ function Sun() {
     l.target.updateMatrixWorld();
   });
   return <directionalLight ref={ref} castShadow intensity={2} color="#ffe7c2" />;
+}
+
+const RAIN_DROPS = 1600, RAIN_BOX = 40, RAIN_TOP = 30, DROP_LEN = 0.9, DROP_SPEED = 22;
+
+/** Rain streaks in a box that follows the camera; density follows weatherNow.rain. */
+export function Rain() {
+  const camera = useThree((s) => s.camera);
+  const { geom, seeds } = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(RAIN_DROPS * 6), 3));
+    const sd = new Float32Array(RAIN_DROPS * 3);
+    for (let i = 0; i < sd.length; i++) sd[i] = Math.random();
+    return { geom: g, seeds: sd };
+  }, []);
+  const mat = useMemo(() => new THREE.LineBasicMaterial({ color: "#c9d6df", transparent: true, opacity: 0.5, depthWrite: false }), []);
+  const ref = useRef<THREE.LineSegments>(null);
+  useFrame(() => {
+    const rain = weatherNow.rain;
+    if (!ref.current) return;
+    ref.current.visible = rain > 0.03;
+    if (!ref.current.visible) return;
+    const n = Math.floor(RAIN_DROPS * Math.min(1, rain));
+    const pos = geom.attributes["position"] as THREE.BufferAttribute;
+    const arr = pos.array as Float32Array;
+    const t = performance.now() / 1000;
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    for (let i = 0; i < n; i++) {
+      const sx = seeds[i * 3]!, sz = seeds[i * 3 + 1]!, sp = seeds[i * 3 + 2]!;
+      const x = cx + ((((sx * RAIN_BOX - cx) % RAIN_BOX) + RAIN_BOX) % RAIN_BOX) - RAIN_BOX / 2;
+      const z = cz + ((((sz * RAIN_BOX - cz) % RAIN_BOX) + RAIN_BOX) % RAIN_BOX) - RAIN_BOX / 2;
+      const y = cy - 12 + (((RAIN_TOP - ((t * DROP_SPEED * (0.8 + sp * 0.4) + sp * RAIN_TOP) % RAIN_TOP)) + RAIN_TOP) % RAIN_TOP);
+      const o = i * 6;
+      arr[o] = x; arr[o + 1] = y; arr[o + 2] = z;
+      arr[o + 3] = x + 0.08; arr[o + 4] = y - DROP_LEN; arr[o + 5] = z;
+    }
+    geom.setDrawRange(0, n * 2);
+    pos.needsUpdate = true;
+    mat.opacity = 0.3 + 0.3 * rain;
+  });
+  return <lineSegments ref={ref} geometry={geom} material={mat} frustumCulled={false} />;
 }

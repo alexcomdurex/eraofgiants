@@ -271,7 +271,7 @@ function makeNoise(ctx: AudioContext, brown: boolean) {
 class Ambience {
   private nodes: AudioNode[] = [];
   private srcs: AudioScheduledSourceNode[] = [];
-  private wind: GainNode; private surf: GainNode; private insects: GainNode; private under: GainNode;
+  private wind: GainNode; private surf: GainNode; private insects: GainNode; private under: GainNode; private rain: GainNode;
   private out: GainNode;
   private birdT = 2; private gullT = 4; private bubbleT = 1;
 
@@ -333,7 +333,12 @@ class Ambience {
     this.under = gain(0);
     loop(brown).connect(filter("lowpass", 220)).connect(this.under);
 
-    for (const g of [this.wind, this.surf, this.insects, this.under]) g.connect(this.out);
+    // rain: soft hiss with a low patter
+    this.rain = gain(0);
+    loop(white).connect(filter("bandpass", 1800, 0.6)).connect(gain(0.6)).connect(this.rain);
+    loop(brown).connect(filter("lowpass", 400)).connect(gain(0.5)).connect(this.rain);
+
+    for (const g of [this.wind, this.surf, this.insects, this.under, this.rain]) g.connect(this.out);
   }
 
   update(m: Mix, sleeping: boolean, dt: number) {
@@ -344,6 +349,7 @@ class Ambience {
     this.surf.gain.setTargetAtTime((uw ? 0.15 : m.surf * 0.6) * sl, t, 1.2);
     this.insects.gain.setTargetAtTime((uw ? 0 : m.insects * 0.09) * sl, t, 1.2);
     this.under.gain.setTargetAtTime(uw ? 0.8 : 0, t, 0.4);
+    this.rain.gain.setTargetAtTime((uw ? 0.05 : m.rain * 0.35) * sl, t, 1.5);
 
     if (!uw) {
       this.birdT -= dt * (0.2 + m.birds);

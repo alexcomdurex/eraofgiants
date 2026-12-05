@@ -14,6 +14,8 @@ import { clockLabel, timeOfDay } from "../sim/daynight";
 import { soundscape } from "../sim/soundscape";
 import { attackDamage, bodyLength, maxHealth, stageName } from "../sim/growth";
 import { canSprint, damage, DROWN_DAMAGE, nextSinking, drink, eat, isDead, spendEnergy, stepVitals } from "../sim/survival";
+import { floodLevel, rainIntensity, rainsIn, weatherLabel } from "../sim/weather";
+import { weatherNow } from "./World";
 import { BIOME_NAMES, COLLIDE_R, WORLD_HALF, biomeAt, heightAt, inRiver } from "../sim/world";
 const DIVE_SPEED = 3; // m/s up or down while diving
 
@@ -27,7 +29,8 @@ const tmp = new THREE.Vector3();
 const look = new THREE.Vector3();
 const near: import("../sim/world").Prop[] = [];
 
-const floorAt = (x: number, z: number) => Math.max(heightAt(x, z), 0);
+let waterY = 0; // sea/lake surface, raised by floods
+const floorAt = (x: number, z: number) => Math.max(heightAt(x, z), waterY);
 
 export function GameLoop() {
   const camera = useThree((s) => s.camera);
@@ -39,6 +42,8 @@ export function GameLoop() {
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     const r = rt();
+    const now = Date.now();
+    waterY = floodLevel(now);
     const p = r.player;
     const spec = r.spec;
     const len = bodyLength(spec, r.vitals.growth);
@@ -117,7 +122,7 @@ export function GameLoop() {
       if (p.flying && altitude() > 2.5) return false;
       const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
       for (const dd of [0, len * 0.4, len * 0.7 + 1]) {
-        if (heightAt(p.x + fx * dd, p.z + fz * dd) < -0.2) return true;
+        if (heightAt(p.x + fx * dd, p.z + fz * dd) < waterY - 0.2) return true;
       }
       return false;
     };
@@ -272,13 +277,13 @@ export function GameLoop() {
       if (p.y <= floor + 0.05 && p.takeoff <= 0) {
         p.flying = false; p.landing = false; p.vy = 0; p.y = floor;
         p.speed = Math.min(p.speed, spec.speed);
-        if (p.alive) hud.push(heightAt(p.x, p.z) < -0.3 ? "Você pousou na água." : "Você pousou.");
+        if (p.alive) hud.push(heightAt(p.x, p.z) < waterY - 0.3 ? "Você pousou na água." : "Você pousou.");
       } else if (p.y < floor) {
         p.y = floor; p.vy = Math.max(0, p.vy);
       }
     }
     if (!p.flying) {
-      const ground = heightAt(p.x, p.z);
+      const ground = heightAt(p.x, p.z) - waterY; // relative to the water surface
       const floatDepth = spec.length * sizeMulLen(g) * 0.12;
       p.swimming = ground < -floatDepth;
       if (p.swimming && p.sleeping) p.sleeping = false;
@@ -289,16 +294,16 @@ export function GameLoop() {
       if (p.sinking) {
         p.dive = 0;
         // slowly drop toward the bottom; drown once the head is under
-        p.y += (ground - p.y) * Math.min(1, dt * 0.8);
-        if (p.y < -floatDepth * 2) r.vitals = { ...r.vitals, health: Math.max(0, r.vitals.health - r.vitals.maxHealth * DROWN_DAMAGE * dt), regenDelay: 3 };
+        p.y += (ground + waterY - p.y) * Math.min(1, dt * 0.8);
+        if (p.y < waterY - floatDepth * 2) r.vitals = { ...r.vitals, health: Math.max(0, r.vitals.health - r.vitals.maxHealth * DROWN_DAMAGE * dt), regenDelay: 3 };
       } else if (aquatic(spec) && p.swimming && p.alive) {
         // semi-aquatic animals dive at will (C / Mergulhar) and rise back (R / Subir); they hold their breath, no drowning
         p.dive = Math.max(0, Math.min(-floatDepth - ground, p.dive + ((flyDown ? 1 : 0) - (flyUp ? 1 : 0.35)) * DIVE_SPEED * dt));
-        const ty = -floatDepth - p.dive;
+        const ty = waterY - floatDepth - p.dive;
         p.y += (ty - p.y) * Math.min(1, dt * 6);
       } else {
         p.dive = 0;
-        const ty = Math.max(ground, -floatDepth);
+        const ty = Math.max(ground, -floatDepth) + waterY;
         p.y += (ty - p.y) * Math.min(1, dt * (p.y < ty - 0.5 ? 2.5 : 10));
       }
     }
@@ -378,11 +383,16 @@ export function GameLoop() {
     lookAt.current.lerp(look, frames.current < 2 ? 1 : 1 - Math.exp(-10 * dt));
     camera.lookAt(lookAt.current);
 
+    // ---------- weather ----------
+    const localRain = rainsIn(biomeAt(p.x, p.z)) ? rainIntensity(now) : 0;
+    weatherNow.rain += (localRain - weatherNow.rain) * Math.min(1, dt * 0.5);
+    weatherNow.flood = waterY;
+
     // ---------- audio ----------
     audio.setListener(p.x, headY, p.z, yaw);
     ambAcc.current += dt;
     if (ambAcc.current > 0.5) {
-      audio.updateAmbience(soundscape(p.x, p.z, p.swimming && !p.flying, p.flying ? altitude() : 0), p.sleeping, ambAcc.current);
+      audio.updateAmbience(soundscape(p.x, p.z, p.swimming && !p.flying, p.flying ? altitude() : 0, weatherNow.rain), p.sleeping, ambAcc.current);
       ambAcc.current = 0;
     }
 
@@ -400,7 +410,7 @@ export function GameLoop() {
       const canEat = low && (spec.diet === "herbivore" ? nearestBush() < reach + 1 : carcassNear || critInReach);
       hud.set({
         health: v.health, maxHealth: v.maxHealth, hunger: v.hunger, thirst: v.thirst, energy: v.energy, growth: v.growth,
-        biome: `${inRiver(p.x, p.z) ? "Rio" : BIOME_NAMES[biomeAt(p.x, p.z)]} · ${clockLabel(timeOfDay(Date.now()))}`,
+        biome: `${inRiver(p.x, p.z) ? "Rio" : BIOME_NAMES[biomeAt(p.x, p.z)]} · ${clockLabel(timeOfDay(now))}${(() => { const w = weatherLabel(weatherNow.rain, waterY); return w ? ` · ${w}` : ""; })()}`,
         callReady: r.callCd <= 0, canAttack, canEat, canDrink: waterNear(), sleeping: p.sleeping,
         eatLabel: spec.diet === "herbivore" ? "Comer" : !carcassNear && critInReach && crit?.critter ? `Comer ${CRITTER_INFO[crit.critter.kind].label}` : "Comer carne",
         canDive: !p.flying && p.swimming && aquatic(spec), flying: p.flying, altitude: p.flying ? Math.round(altitude()) : 0,
