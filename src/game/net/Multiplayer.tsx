@@ -238,7 +238,7 @@ function RemoteDino({ id, sp }: { id: string; sp: string }) {
   return (
     <group ref={ref} visible={false}>
       <DinoModel spec={spec} motion={motion} />
-      <Html position={[0, 1 + spec.length * 0.45, 0]} center distanceFactor={30} zIndexRange={[10, 0]}>
+      <Html position={[0, 1 + spec.length * 0.45, 0]} center distanceFactor={20} zIndexRange={[10, 0]}>
         <div className="player-tag" data-admin={isAdmin}>{label}</div>
       </Html>
       {chat && <ChatBubble key={chat.at} text={chat.text} y={2.4 + spec.length * 0.45} admin={isAdmin} onDone={() => setChat(null)} />}
