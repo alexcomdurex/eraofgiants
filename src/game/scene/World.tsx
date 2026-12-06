@@ -5,6 +5,7 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { WORLD_HALF, biomeAt, fbm, heightAt, valueNoise, type Biome } from "../sim/world";
 import { NIGHT_MIN_LIGHT, daylight, dusk, sunDirection, timeOfDay } from "../sim/daynight";
+import { TREE_SHADOW_LAYER } from "./shadowBudget";
 import { groundTexture, tiled, waterNormals } from "./textures";
 
 const GROUND_TILE_M = 4.5; // metres per repeat of the ground grain
@@ -137,6 +138,7 @@ function Sun() {
   useEffect(() => {
     const l = ref.current; if (!l) return;
     const c = l.shadow.camera;
+    c.layers.enable(TREE_SHADOW_LAYER); // visible models (0) plus phone-only tree shadow geometry (1)
     c.left = c.bottom = -SHADOW_SPAN / 2; c.right = c.top = SHADOW_SPAN / 2;
     c.near = 1; c.far = 600;
     l.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);

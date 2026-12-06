@@ -35,6 +35,8 @@ use the editor.
 - Per-frame state lives in the mutable runtime (`src/game/runtime.ts`); React/zustand (`src/game/store.ts`) only holds HUD values, throttled — never call setState inside `useFrame`.
 - A single stepper (`src/game/scene/GameLoop.tsx`) advances input, actions, player, survival, bots, camera and HUD in that order.
 - Dinosaurs are procedural low-poly rigs built once per species and shared (`dinoRig.ts`), because CC0 model sources were unreachable from the sandbox; replace with GLBs only if a CC0 source becomes available.
+- Anatomy choices live in presentation-only `scene/anatomy.ts`, with literature and uncertainty in `scene/anatomy-sources.md`; preserve gameplay stats when revising reconstructions.
+- Mobile trees use bounded shadow-only instances on layer 1, while the sun shadow camera includes layers 0 and 1; this keeps tree shadows without rendering the whole forest twice.
 - Coins and purchases are changed only through security-definer database functions (`buy_dino`, `claim_survival_coins`, `save_growth`); profiles have no client UPDATE policy so players cannot edit coins directly.
 - The menu price list in `src/game/data/dinos.ts` must match `public.dino_price()`; a test enforces this.
 - Accounts are username + password: the username maps to a synthetic email (`src/lib/account.ts`) and email auto-confirm is on, so password recovery by email is not possible.

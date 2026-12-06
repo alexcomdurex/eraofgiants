@@ -1,8 +1,9 @@
-import { useFrame } from "@react-three/fiber";
+import { useThree, useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { rt } from "../runtime";
 import { biomeAt, heightAt, rng, type Prop, type PropKind } from "../sim/world";
+import { MOBILE_TREE_SHADOW_LIMIT, TREE_SHADOW_LAYER, nearbyShadowProps } from "./shadowBudget";
 import { barkTexture, foliageTexture, rockTexture, skinTexture, tiled } from "./textures";
 
 type Tex = "bark" | "leaf" | "rock" | "plain";
@@ -71,8 +72,9 @@ const m4 = new THREE.Matrix4(), local = new THREE.Matrix4();
 const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
 const col = new THREE.Color();
 
-// Trees cast shadows only on computers: thousands of instances double the cost on phones.
-const TREE_SHADOW = typeof window !== "undefined" && !window.matchMedia("(pointer: coarse)").matches;
+// Phones use a bounded shadow-only copy of nearby trees, never the entire instance set.
+const PHONE = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+const TREES = new Set<PropKind>(["conifer", "oak", "sequoia", "acacia", "palm"]);
 
 function Layer({ part, props, shadow }: { part: Part; props: Prop[]; shadow: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -98,6 +100,29 @@ function Layer({ part, props, shadow }: { part: Part; props: Prop[]; shadow: boo
   return <instancedMesh ref={ref} castShadow={shadow} args={[part.geom, material, props.length]} frustumCulled={false} />;
 }
 
+function NearbyTreeShadow({ part, props }: { part: Part; props: Prop[] }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const camera = useThree((state) => state.camera);
+  const last = useRef({ x: NaN, z: NaN });
+  useLayoutEffect(() => { if (ref.current) ref.current.layers.set(TREE_SHADOW_LAYER); }, []);
+  useFrame(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const x = Math.round(camera.position.x / 12), z = Math.round(camera.position.z / 12);
+    if (x === last.current.x && z === last.current.z) return;
+    last.current = { x, z };
+    const nearby = nearbyShadowProps(props, camera.position.x, camera.position.z);
+    local.compose(v.set(...part.pos), q.identity(), sc.set(...part.scale));
+    nearby.forEach((p, i) => {
+      m4.compose(v.set(p.x, p.y - 0.2, p.z), q.setFromEuler(e.set(0, p.r, 0)), sc.setScalar(p.s));
+      mesh.setMatrixAt(i, m4.multiply(local));
+    });
+    mesh.count = nearby.length;
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[part.geom, undefined, MOBILE_TREE_SHADOW_LIMIT]} count={0} castShadow frustumCulled={false} />;
+}
+
 export function Vegetation() {
   const groups = useMemo(() => {
     const by = new Map<PropKind, Prop[]>();
@@ -111,7 +136,10 @@ export function Vegetation() {
   return (
     <>
       {groups.map(([kind, props]) =>
-        PARTS[kind].map((part, i) => <Layer key={`${kind}-${i}`} part={part} props={props} shadow={TREE_SHADOW && kind !== "coral" && kind !== "kelp" && kind !== "fern"} />),
+        PARTS[kind].map((part, i) => <group key={`${kind}-${i}`}>
+          <Layer part={part} props={props} shadow={!PHONE && kind !== "coral" && kind !== "kelp" && kind !== "fern"} />
+          {PHONE && TREES.has(kind) && <NearbyTreeShadow part={part} props={props} />}
+        </group>),
       )}
     </>
   );

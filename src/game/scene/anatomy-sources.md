@@ -1,0 +1,20 @@
+# Reconstruction references — reviewed 6 December 2026
+
+These are simplified, low-poly reconstructions, not exact fossil meshes. No gameplay prices, diet categories, growth, swimming or flight rules were changed. Colors and fine soft-tissue shapes remain artistic. Existing procedural rigs are retained: generic CC0 kits do not provide scientifically defensible species reconstructions.
+
+## Literature used
+
+- Cullen et al. (2023), *Theropod dinosaur facial reconstruction and the importance of soft tissues in paleobiology*, Science. https://www.science.org/doi/10.1126/science.abo7877 — supports labial tissues covering theropod teeth. Teeth now appear when the mouth opens; crocodilians retain exposed dentition. This is a supported hypothesis, not unanimous consensus.
+- *Inferred presence of extraoral tissues in Triassic archosauromorphs and the evolutionary implications for the clade Sauropsida* (2026), Palaeontology. https://doi.org/10.1111/pala.70066 — additional evidence for labial tissues, including non-theropod saurischians. This is the 2026 source; older foundational papers remain relevant rather than claiming every trait is newly discovered in 2026.
+- Xu & Barrett (2025), *The origin and early evolution of feathers: implications, uncertainties and future prospects*. https://doi.org/10.1098/rsbl.2024.0517 — feathered silhouettes and forearm feather fans where supported/inferred; not feathers on every dinosaur.
+- Natural History Museum, *Vicious Velociraptor*. https://www.nhm.ac.uk/discover/velociraptor-facts.html — feathered raptors, elevated enlarged second-toe claw, two principal weight-bearing toes. Related-species feather coverage remains a phylogenetic inference.
+- Ruiz et al. (2011), *The hand structure of Carnotaurus sastrei*. https://onlinelibrary.wiley.com/doi/10.1111/j.1475-4983.2011.01091.x — reduced robust arms and four reduced digits, not functional grasping hands. Exact skin outlines are approximations.
+- Natural History Museum, *Stegosaurus*. https://www.nhm.ac.uk/discover/dino-directory/Stegosaurus.html — vertically held plates alternating across the spine, not a single centered row.
+- Mayr et al. (2016), *Structure and homology of Psittacosaurus tail bristles*. https://onlinelibrary.wiley.com/doi/abs/10.1111/pala.12257 — tail bristles in a known specimen; represented at genus level without assuming every species/specimen had identical covering.
+- Bell et al. (2025), *Remarkable soft tissue anatomy recorded in titanosaur tracks*. https://academic.oup.com/zoolinnean/article/204/3/zlaf053/8205517 — column-like hands and padded feet; Patagotitan forefeet do not have generic elephant toenails, Brachiosaurus retains a thumb claw. Track soft tissues are not a direct Patagotitan specimen.
+- Padian et al. (2021), *Functional morphology of Quetzalcoatlus*. https://www.tandfonline.com/doi/full/10.1080/02724634.2020.1780247 — distinct long-necked azhdarchid proportions. Both playable pterosaurs now have toothless tapering beaks and short tails. Their existing ground wing folding is retained; fully articulated quadrupedal pterosaur walking remains approximate.
+- Hartman (2020), *Road to Spinosaurus IV*. https://www.skeletaldrawing.com/blog/road-to-spinosaurus-iv-not-your-fathers-jp3-osaurus11282020/ — shorter hindlimbs and deep tail, without treating it as a quadruped. Body proportions and aquatic ecology remain debated; the game’s diving behavior was not changed.
+
+## Rendering limits
+
+Meshes remain cached/shared per species, with feathers merged into body geometry. Mobile shadow selection refreshes on 12 m camera cells, includes trees within 110 m, and caps 96 trees per species in the shadow pass, using the existing 1024² phone sun map. This bounds extra shadow work but is not a promise of a particular frame rate on actual phones.

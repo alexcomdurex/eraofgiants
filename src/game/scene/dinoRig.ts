@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { DinoSpec, Plan } from "../data/dinos";
 import { skinTexture } from "./textures";
+import { anatomyFor } from "./anatomy";
 
 type V3 = [number, number, number];
 
@@ -57,7 +58,8 @@ class Parts {
     this.geoms.push(g);
   }
   merge() {
-    const g = mergeGeometries(this.geoms)!;
+    const g = mergeGeometries(this.geoms);
+    if (!g) throw new Error("Unable to merge dinosaur geometry");
     g.computeBoundingSphere();
     return g;
   }
@@ -125,6 +127,8 @@ export type DinoRig = {
   wings: WingRig[]; // pterosaurs only: pivot at the shoulder, spread along ±x
   hip: number; // unit hip height
   quad: boolean;
+  stiffTail: boolean;
+  teeth: { upper: THREE.BufferGeometry; lower: THREE.BufferGeometry; covered: boolean } | null;
 };
 
 const cache = new Map<string, DinoRig>();
@@ -139,11 +143,20 @@ export function getRig(spec: DinoSpec): DinoRig {
 
 function build(spec: DinoSpec): DinoRig {
   const f = spec.features;
+  const anatomy = anatomyFor(spec);
   let S = SHAPES[spec.plan];
   if (f.tallNeck) S = { ...S, frontHip: S.frontHip * 1.45, neck: { ...S.neck, pitch: 1.15, len: S.neck.len * 1.05 } };
+  // Species-specific skeleton proportions; never change gameplay size or speed here.
+  if (spec.id === "carnotaurus") S = { ...S, arm: 0.018, armR: 0.007, head: { len: 0.105, w: 0.042, h: 0.067 } };
+  if (spec.id === "utahraptor") S = { ...S, torso: { w: 0.057, h: 0.068, half: 0.13 }, head: { len: 0.11, w: 0.032, h: 0.038 }, legR: 0.029 };
+  if (anatomy.spinosaur) S = { ...S, hip: 0.15, legR: 0.025, tilt: 0.02, tail: { ...S.tail, droop: 0, r: 0.047 } };
+  if (spec.id === "deinocheirus") S = { ...S, hip: 0.23, torso: { w: 0.085, h: 0.095, half: 0.16 }, neck: { len: 0.14, pitch: 0.8, r: 0.034 }, head: { len: 0.13, w: 0.038, h: 0.035 }, snout: "duck" };
+  if (spec.id === "quetzalcoatlus") S = { ...S, hip: 0.22, neck: { len: 0.28, pitch: 1.08, r: 0.018 }, head: { len: 0.25, w: 0.022, h: 0.026 }, tail: { ...S.tail, lens: [0.012, 0.009, 0.006] } };
+  if (spec.id === "pteranodon") S = { ...S, tail: { ...S.tail, lens: [0.012, 0.009, 0.006] } };
+  if (spec.id === "deinosuchus") S = { ...S, head: { len: 0.17, w: 0.058, h: 0.032 } };
   const { body: BODY, belly: BELLY, accent: ACC } = spec.colors;
   let { w: tw, h: th, half } = S.torso;
-  if (f.hump) { tw *= 1.35; th *= 1.35; }
+  if (spec.id === "deinocheirus") { tw *= 1.15; th *= 1.15; }
 
   const torsoZ = 0.02;
   const tilt = S.quad ? Math.atan2(S.frontHip - S.hip, half * 1.3) : S.tilt;
@@ -171,27 +184,39 @@ function build(spec: DinoSpec): DinoRig {
   // arms (bipeds)
   const ptero = spec.plan === "pterosaur";
   if (!S.quad && S.arm > 0 && !ptero) {
-    const arm = f.longArms ? S.arm * 2 : S.arm;
+    const arm = f.longArms ? S.arm * 1.35 : S.arm;
     for (const s of [-1, 1]) {
       const sh: V3 = [s * tw * 0.7, torsoY - th * 0.05 + Math.sin(tilt) * half * 0.7, torsoZ + half * 0.72];
       const el: V3 = [sh[0] + s * 0.004, sh[1] - arm * 0.55, sh[2] + arm * 0.35];
       const hand: V3 = [el[0], el[1] - arm * 0.2, el[2] + arm * 0.45];
       body.seg(G.cyl, BODY, sh, el, S.armR);
       body.seg(G.taper, BODY, el, hand, S.armR);
-      body.add(G.cone, BONE, [hand[0], hand[1] - 0.004, hand[2] + 0.006], [S.armR * 0.6, S.armR * 3, S.armR * 0.6], [2.2, 0, 0]);
-      if (f.claws) for (const k of [-1, 0, 1]) body.add(G.cone, BONE, [hand[0] + k * S.armR * 0.7, hand[1] - 0.03, hand[2] + 0.01], [S.armR * 0.35, 0.07, S.armR * 0.35], [2.7, 0, k * 0.12]);
-      if (f.feathers) body.add(G.box, ACC, [el[0] + s * 0.004, el[1] - 0.006, el[2] - 0.004], [0.004, arm * 0.35, arm * 0.8], [0.6, 0, 0]);
+      // Palms face one another, not the ground; fingers curl in the vertical plane.
+      body.add(G.sphere, BODY, hand, [S.armR * 0.65, S.armR * 1.2, S.armR * 1.6]);
+      for (let k = 0; k < anatomy.handDigits; k++) {
+        const offset = (k - (anatomy.handDigits - 1) / 2) * S.armR * 0.65;
+        const base: V3 = [hand[0] + offset, hand[1], hand[2] + S.armR];
+        const bend: V3 = [base[0], base[1] - S.armR, base[2] + S.armR * 2];
+        const tip: V3 = [base[0], bend[1] - (f.claws ? 0.075 : S.armR * 2), bend[2] + S.armR];
+        body.seg(G.taper, BODY, bend, base, S.armR * 0.32);
+        body.seg(G.taper, anatomy.handClaws ? BONE : BODY, tip, bend, S.armR * 0.25);
+      }
+      if (anatomy.feathered && anatomy.wingFeathers) for (let k = 0; k < 9; k++) {
+        const t = k / 8;
+        const base: V3 = [el[0], el[1] + (hand[1] - el[1]) * t, el[2] + (hand[2] - el[2]) * t];
+        body.tri(ACC, [base[0] - 0.004, base[1], base[2]], [base[0] + 0.004, base[1] + 0.006, base[2]], [base[0] + s * arm * 0.12, base[1] - arm * 0.18, base[2] - arm * (0.65 + 0.2 * t)]);
+      }
     }
   }
 
   if (f.sail) body.add(G.hemi, ACC, [0, backY(torsoZ) - th * 0.15, torsoZ - half * 0.05], [0.006, f.sail + th * 0.15, half * 0.95]);
-  if (f.hump) body.add(G.hemi, BODY, [0, backY(torsoZ) - th * 0.2, torsoZ + half * 0.1], [tw * 0.7, 0.05, half * 0.55]);
+  if (spec.id === "deinocheirus") body.add(G.hemi, BODY, [0, backY(torsoZ) - th * 0.2, torsoZ + half * 0.1], [tw * 0.7, 0.05, half * 0.55]);
   if (f.plates) {
-    for (let i = 0; i < 7; i++) {
-      const t = i / 6;
+    for (let i = 0; i < 11; i++) {
+      const t = i / 10;
       const z = torsoZ + half * 0.8 - t * half * 1.9;
       const ph = 0.03 + Math.sin(t * Math.PI) * 0.05;
-      body.add(G.box, ACC, [0, backY(z) - 0.01 + ph * 0.3, z], [0.006, ph, ph], [Math.PI / 4, 0, 0]);
+      body.add(G.box, ACC, [(i % 2 ? 1 : -1) * tw * 0.22, backY(z) - 0.01 + ph * 0.3, z], [0.006, ph, ph], [Math.PI / 4, 0, (i % 2 ? -1 : 1) * 0.12]);
     }
   }
   if (f.club) {
@@ -211,15 +236,19 @@ function build(spec: DinoSpec): DinoRig {
       body.add(G.box, ACC, [s * tw * 0.3, backY(z) - th * 0.12, z], [0.012, 0.01, 0.02]);
     }
   }
-  if (f.feathers && S.quad === false) {
-    for (let i = 0; i < 4; i++) {
-      const z = torsoZ + half * 0.5 - i * half * 0.35;
-      body.add(G.box, ACC, [0, backY(z) - th * 0.12, z], [tw * 1.6, 0.004, 0.01]);
+  if (anatomy.feathered || ptero) {
+    // Silhouette plumage / short pycnofibres, baked into one body geometry.
+    for (let i = 0; i < 8; i++) for (const side of [-1, 1]) {
+      const z = torsoZ + half * 0.7 - i * half * 0.2;
+      const fringe = ptero ? 0.007 : 0.018;
+      body.tri(BODY, [side * tw * 0.55, backY(z) - th * 0.22, z + 0.01], [side * tw * 0.9, torsoY, z], [side * (tw + fringe), torsoY - fringe, z - fringe]);
+      if (!ptero) body.tri(ACC, [side * tw * 0.2, backY(z) - 0.005, z + 0.01], [side * tw * 0.4, backY(z) - 0.01, z], [side * tw * 0.45, backY(z) + fringe, z - fringe]);
     }
   }
 
   // ---------- head ----------
   const head = new Parts();
+  const upperTeeth = new Parts(), lowerTeeth = new Parts();
   const { len: hl, w: hw, h: hh } = S.head;
   head.add(G.sphere, BODY, [0, hh * 0.15, hl * 0.28], [hw, hh, hl * 0.36]);
   const snoutScale: Record<Shape["snout"], V3> = {
@@ -229,16 +258,22 @@ function build(spec: DinoSpec): DinoRig {
     short: [hw * 1.4, hh * 1.0, hl * 0.45],
   };
   const sn = snoutScale[S.snout];
-  head.add(G.box, BODY, [0, hh * 0.05, hl * 0.3 + sn[2] * 0.5], sn, [0.06, 0, 0]);
+  if (ptero) {
+    const baseZ = hl * 0.25, tipZ = hl * 1.35;
+    head.tri(BODY, [-hw, hh * 0.35, baseZ], [hw, hh * 0.35, baseZ], [0, -hh * 0.12, tipZ]);
+    head.tri(BODY, [-hw, hh * 0.35, baseZ], [0, -hh * 0.12, tipZ], [-hw, -hh * 0.3, baseZ]);
+    head.tri(BODY, [hw, hh * 0.35, baseZ], [hw, -hh * 0.3, baseZ], [0, -hh * 0.12, tipZ]);
+    head.tri(BELLY, [-hw, -hh * 0.3, baseZ], [0, -hh * 0.12, tipZ], [hw, -hh * 0.3, baseZ]);
+  } else head.add(G.box, BODY, [0, hh * 0.05, hl * 0.3 + sn[2] * 0.5], sn, [0.06, 0, 0]);
   // tapering muzzle tip and cheek/jaw muscles
-  head.add(G.sphere, BODY, [0, hh * 0.02, hl * 0.3 + sn[2] * 0.95], [sn[0] * 0.42, sn[1] * 0.48, sn[2] * 0.22]);
+  if (!ptero) head.add(G.sphere, BODY, [0, hh * 0.02, hl * 0.3 + sn[2] * 0.95], [sn[0] * 0.42, sn[1] * 0.48, sn[2] * 0.22]);
   head.add(G.sphere, BODY, [0, -hh * 0.1, hl * 0.12], [hw * 1.08, hh * 0.85, hl * 0.25]);
   for (const s of [-1, 1]) {
     head.add(G.sphere, DARK, [s * sn[0] * 0.25, hh * 0.08 + sn[1] * 0.35, hl * 0.3 + sn[2] * 0.98], [hw * 0.08, hw * 0.06, hw * 0.1]);
-    if (spec.diet === "carnivore") {
+    if (anatomy.teeth) {
       head.add(G.box, BODY, [s * hw * 0.7, hh * 0.72, hl * 0.32], [hw * 0.35, hh * 0.18, hl * 0.22], [0.15, 0, 0]);
       for (let k = 0; k < 7; k++)
-        head.add(G.cone, BONE, [s * sn[0] * 0.4, hh * 0.05 - sn[1] * 0.5, hl * 0.32 + (k / 6) * sn[2] * 0.9], [0.004, 0.012, 0.004], [Math.PI, 0, 0]);
+        upperTeeth.add(G.cone, BONE, [s * sn[0] * 0.4, hh * 0.05 - sn[1] * 0.5, hl * 0.32 + (k / 6) * sn[2] * 0.9], [0.004, 0.012, 0.004], [Math.PI, 0, 0]);
     }
   }
   for (const s of [-1, 1]) {
@@ -271,8 +306,13 @@ function build(spec: DinoSpec): DinoRig {
 
   const jawPivot: V3 = [0, -hh * 0.35, hl * 0.12];
   const jaw = new Parts();
-  jaw.add(G.box, BELLY, [0, -hh * 0.12, sn[2] * 0.55 + hl * 0.1], [sn[0] * 0.85, hh * 0.32, sn[2] * 0.95 + hl * 0.1]);
-  if (spec.diet === "carnivore") for (const s of [-1, 1]) jaw.add(G.box, BONE, [s * sn[0] * 0.38, hh * 0.04, sn[2] * 0.55 + hl * 0.1], [0.003, 0.008, sn[2] * 0.9]);
+  if (ptero) {
+    jaw.tri(BELLY, [-hw * 0.9, 0, hl * 0.1], [0, -hh * 0.05, hl * 1.23], [hw * 0.9, 0, hl * 0.1]);
+    jaw.tri(BODY, [-hw * 0.9, 0, hl * 0.1], [0, -hh * 0.35, hl * 0.2], [0, -hh * 0.05, hl * 1.23]);
+    jaw.tri(BODY, [hw * 0.9, 0, hl * 0.1], [0, -hh * 0.05, hl * 1.23], [0, -hh * 0.35, hl * 0.2]);
+  } else jaw.add(G.box, BELLY, [0, -hh * 0.12, sn[2] * 0.55 + hl * 0.1], [sn[0] * 0.85, hh * 0.32, sn[2] * 0.95 + hl * 0.1]);
+  if (anatomy.teeth) for (const side of [-1, 1]) for (let k = 0; k < 7; k++)
+    lowerTeeth.add(G.cone, BONE, [side * sn[0] * 0.38, hh * 0.04, hl * 0.16 + (k / 6) * sn[2] * 0.9], [0.003, 0.01, 0.003]);
 
   // ---------- tail ----------
   const tailPivot: V3 = [0, torsoY + th * 0.1 - Math.sin(tilt) * half * 0.8, torsoZ - half * 0.78];
@@ -289,9 +329,15 @@ function build(spec: DinoSpec): DinoRig {
     }
     if (f.plates && last) for (const s of [-1, 1]) for (const k of [0.4, 0.8]) p.add(G.cone, BONE, [s * r * 0.8, r * 0.6, -len * k], [0.008, 0.06, 0.008], [-0.5, 0, -s * 1.0]);
     if (f.club && last) p.add(G.sphere, ACC, [0, 0, -len], [0.05, 0.03, 0.04]);
-    if (f.feathers && last) p.add(G.box, ACC, [0, 0, -len * 0.6], [r * 4, 0.004, len * 0.9]);
+    if (anatomy.feathered && last) for (let k = -4; k <= 4; k++)
+      p.tri(ACC, [k * r * 0.3 - 0.004, r * 0.4, -len * 0.3], [k * r * 0.3 + 0.004, r * 0.4, -len * 0.3], [k * r * 0.85, r * 0.4, -len * 1.1]);
+    if (anatomy.bristles && i < 2) for (let k = 0; k < 8; k++)
+      p.seg(G.taper, ACC, [0, r + 0.035, -len * k / 8 - 0.01], [0, r * 0.85, -len * k / 8], 0.0012);
     if (f.scutes) for (let k = 0; k < 3; k++) p.add(G.box, ACC, [0, r * 0.85, -len * (0.15 + k * 0.3)], [0.008, 0.012, 0.015]);
-    if (f.sail && spec.id === "spinosaurus" && i < 2) p.add(G.hemi, BODY, [0, 0, -len * 0.5], [0.006, r * 1.8, len * 0.55]);
+    if (anatomy.spinosaur) {
+      p.add(G.hemi, BODY, [0, 0, -len * 0.5], [0.008, r * 2.5, len * 0.62]);
+      p.add(G.hemi, BELLY, [0, 0, -len * 0.5], [0.007, r * 1.3, len * 0.6], [Math.PI, 0, 0]);
+    }
     tail.push({ geom: p.merge(), len });
     r *= 0.62;
   });
@@ -301,10 +347,10 @@ function build(spec: DinoSpec): DinoRig {
   // Bipeds stand on their toes (digitigrade): thigh forward, shin back, long
   // metatarsus forward again, three toes. Quadrupeds get column legs with pads.
   const raptorClaw = spec.plan === "raptor";
-  const mkLeg = (h: number, lr: number, sprawl: number, front: boolean) => {
+  const mkLeg = (h: number, lr: number, sprawl: number, front: boolean, side: number) => {
     const p = new Parts();
     const toes = (ax: number, az: number, r: number) => {
-      for (const k of [-1, 0, 1]) {
+      for (const k of (raptorClaw ? [0, side] : [-1, 0, 1])) {
         const tip: V3 = [ax + k * r * 0.9, -h + r * 0.25, az + r * (k === 0 ? 3.4 : 2.6)];
         p.seg(G.taper, BODY, tip, [ax + k * r * 0.4, -h + r * 0.4, az], r * 0.42);
         p.add(G.cone, BONE, [tip[0], tip[1], tip[2] + r * 0.35], [r * 0.25, r * 0.8, r * 0.25], [Math.PI / 2, 0, 0]);
@@ -320,7 +366,12 @@ function build(spec: DinoSpec): DinoRig {
       p.seg(G.taper, BODY, foot, ankle, lr * 0.5);
       p.add(G.sphere, BODY, ankle, [lr * 0.55, lr * 0.55, lr * 0.55]);
       toes(foot[0], foot[2], lr * 0.85);
-      if (raptorClaw) p.add(G.cone, BONE, [lr * 0.5, -h + lr * 1.4, foot[2] + lr * 0.4], [lr * 0.3, lr * 2.2, lr * 0.3], [0.9, 0, 0]);
+      if (raptorClaw) {
+        const base: V3 = [-side * lr * 0.8, -h + lr * 1.4, foot[2] + lr * 0.4];
+        const bend: V3 = [base[0], base[1] + lr * 1.8, base[2] + lr * 1.1];
+        p.seg(G.taper, BONE, bend, base, lr * 0.28);
+        p.seg(G.taper, BONE, [base[0], base[1] + lr * 0.2, base[2] + lr * 1.8], bend, lr * 0.18);
+      }
     } else {
       p.add(G.sphere, BODY, [sprawl * h * 0.3, -h * 0.15, 0], [lr * 1.8, h * 0.28, lr * 2.1]);
       const knee: V3 = [sprawl * h * 0.9, -h * 0.52, front ? -h * 0.02 : h * 0.05];
@@ -329,7 +380,10 @@ function build(spec: DinoSpec): DinoRig {
       p.seg(G.taper, BODY, ankle, knee, lr * 0.82);
       if (spec.plan === "sauropod" || spec.plan === "stegosaur" || spec.plan === "ankylosaur" || spec.plan === "ceratopsian") {
         p.add(G.cyl, BODY, [ankle[0], -h + lr * 0.35, ankle[2] + lr * 0.2], [lr * 1.15, lr * 0.7, lr * 1.25]); // elephant-like pad
-        for (const k of [-1, 0, 1]) p.add(G.sphere, BONE, [ankle[0] + k * lr * 0.6, -h + lr * 0.15, ankle[2] + lr * 1.2], [lr * 0.25, lr * 0.2, lr * 0.25]);
+        // Sauropod hands form a column: titanosaur hands have no external claws.
+        const nails = anatomy.sauropod && front ? [] : [-1, 0, 1];
+        for (const k of nails) p.add(G.sphere, BONE, [ankle[0] + k * lr * 0.6, -h + lr * 0.15, ankle[2] + lr * 1.2], [lr * 0.25, lr * 0.2, lr * 0.25]);
+        if (spec.id === "brachiosaurus" && front) p.add(G.cone, BONE, [-side * lr, -h + lr * 0.25, lr * 0.7], [lr * 0.3, lr, lr * 0.3], [Math.PI / 2, 0, 0]);
       } else toes(ankle[0], ankle[2], lr * 0.75);
     }
     return p.merge();
@@ -337,11 +391,11 @@ function build(spec: DinoSpec): DinoRig {
   const sp = S.sprawl ? 1 : 0;
   if (S.quad) {
     for (const s of [-1, 1]) {
-      legs.push({ pivot: [s * tw * 0.72, S.frontHip, torsoZ + half * 0.65], geom: mkLeg(S.frontHip, S.legR * 0.85, s * sp, true), front: true, side: s });
-      legs.push({ pivot: [s * tw * 0.7, S.hip, torsoZ - half * 0.6], geom: mkLeg(S.hip, S.legR, s * sp, false), front: false, side: s });
+      legs.push({ pivot: [s * tw * 0.72, S.frontHip, torsoZ + half * 0.65], geom: mkLeg(S.frontHip, S.legR * 0.85, s * sp, true, s), front: true, side: s });
+      legs.push({ pivot: [s * tw * 0.7, S.hip, torsoZ - half * 0.6], geom: mkLeg(S.hip, S.legR, s * sp, false, s), front: false, side: s });
     }
   } else {
-    for (const s of [-1, 1]) legs.push({ pivot: [s * tw * 0.78, S.hip, torsoZ - half * 0.12], geom: mkLeg(S.hip, S.legR, 0, false), front: false, side: s });
+    for (const s of [-1, 1]) legs.push({ pivot: [s * tw * 0.78, S.hip, torsoZ - half * 0.12], geom: mkLeg(S.hip, S.legR, 0, false, s), front: false, side: s });
   }
 
   // ---------- wings (membrane from the long arm to the hind body) ----------
@@ -381,6 +435,8 @@ function build(spec: DinoSpec): DinoRig {
     legs,
     hip: S.hip,
     quad: S.quad,
+    stiffTail: anatomy.stiffTail,
+    teeth: anatomy.teeth ? { upper: upperTeeth.merge(), lower: lowerTeeth.merge(), covered: anatomy.lips } : null,
   };
 }
 

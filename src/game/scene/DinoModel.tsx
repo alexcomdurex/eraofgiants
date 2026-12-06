@@ -33,6 +33,7 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
   const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const jaw = useRef<THREE.Group>(null);
+  const upperTeeth = useRef<THREE.Mesh>(null), lowerTeeth = useRef<THREE.Mesh>(null);
   const tails = useRef<(THREE.Group | null)[]>([]);
   const legs = useRef<(THREE.Group | null)[]>([]);
   const wings = useRef<(THREE.Group | null)[]>([]);
@@ -85,7 +86,7 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
       const swimKick = motion.swimming ? Math.sin(t * 4 + off) * 0.5 : 0;
       leg.rotation.x = ((swing + swimKick) * (1 - ps.sleep) + -1.25 * ps.sleep * (info.front ? -0.6 : 1)) * (1 - ps.fly) + 1.2 * ps.fly;
     });
-    const sway = 0.1 + amp * 0.12;
+    const sway = rig.stiffTail ? 0.025 + amp * 0.035 : 0.1 + amp * 0.12;
     tails.current.forEach((tg, i) => {
       if (!tg) return;
       tg.rotation.y = Math.sin(t * 1.7 + phase.current * 0.5 - i * 0.7) * sway * (1 + i * 0.4) * (1 - ps.dead);
@@ -99,8 +100,11 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
     }
     if (jaw.current) {
       const atk = motion.attack > 0 ? Math.sin(motion.attack * Math.PI) : 0;
-      jaw.current.rotation.x = 0.04 + atk * 0.6 + roarPose(motion.roar) * 0.75 + (ps.dead > 0.5 ? 0.3 : 0);
+      jaw.current.rotation.x = atk * 0.6 + roarPose(motion.roar) * 0.75 + (ps.dead > 0.5 ? 0.3 : 0);
     }
+    const showTeeth = !rig.teeth?.covered || (jaw.current?.rotation.x ?? 0) > 0.1;
+    if (upperTeeth.current) upperTeeth.current.visible = showTeeth;
+    if (lowerTeeth.current) lowerTeeth.current.visible = showTeeth;
   });
 
   const tailChain = (i: number): ReactNode => {
@@ -124,8 +128,10 @@ export function DinoModel({ spec, motion }: { spec: DinoSpec; motion: Motion }) 
       <mesh castShadow geometry={rig.body} material={material} />
       <group ref={head} position={rig.headPivot}>
         <mesh castShadow geometry={rig.head} material={material} />
+        {rig.teeth && <mesh ref={upperTeeth} geometry={rig.teeth.upper} material={material} visible={!rig.teeth.covered} />}
         <group ref={jaw} position={rig.jawPivot}>
           <mesh castShadow geometry={rig.jaw} material={material} />
+          {rig.teeth && <mesh ref={lowerTeeth} geometry={rig.teeth.lower} material={material} visible={!rig.teeth.covered} />}
         </group>
       </group>
       {tailChain(0)}
